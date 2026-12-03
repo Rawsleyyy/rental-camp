@@ -1,8 +1,8 @@
 <?php
 
 use App\Http\Controllers\Admin\ArticleController;
-use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ItemController;
+use App\Http\Controllers\Admin\StaffEvaluationController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\CartController;
@@ -96,9 +96,13 @@ Route::middleware(['auth', 'role:admin'])
         Route::delete('/users/{user}', [AdminUserController::class, 'destroy'])->name('users.destroy');
         Route::get('/bookings', [AdminController::class, 'bookings'])->name('bookings.index');
         Route::get('/damage-reports', [AdminController::class, 'damageReports'])->name('damage-reports.index');
+        Route::post('/damage-reports/{damageReport}/pay', [AdminController::class, 'markDamagePaid'])->name('damage-reports.pay');
         Route::get('/activity-logs', [AdminController::class, 'activityLogs'])->name('activity-logs.index');
 
-        Route::resource('categories', CategoryController::class)->except(['show']);
+        Route::get('/staff-evaluations', [StaffEvaluationController::class, 'index'])->name('staff-evaluations.index');
+        Route::post('/staff-evaluations', [StaffEvaluationController::class, 'store'])->name('staff-evaluations.store');
+        Route::delete('/staff-evaluations/{staffEvaluation}', [StaffEvaluationController::class, 'destroy'])->name('staff-evaluations.destroy');
+
         Route::resource('items', ItemController::class)->except(['show']);
         Route::resource('articles', ArticleController::class)->except(['show']);
     });
@@ -119,18 +123,19 @@ Route::middleware(['auth', 'role:staff,admin'])
         Route::get('/bookings/{booking}', [StaffBookingController::class, 'show'])->name('bookings.show');
         Route::post('/bookings/{booking}/approve', [StaffBookingController::class, 'approve'])->name('bookings.approve');
         Route::post('/bookings/{booking}/reject', [StaffBookingController::class, 'reject'])->name('bookings.reject');
+        Route::post('/bookings/{booking}/cancel-unpaid', [StaffBookingController::class, 'cancelUnpaid'])->name('bookings.cancel-unpaid');
         Route::post('/bookings/{booking}/verify-payment', [StaffBookingController::class, 'verifyPayment'])->name('bookings.verify-payment');
         Route::post('/bookings/{booking}/reject-payment', [StaffBookingController::class, 'rejectPayment'])->name('bookings.reject-payment');
         Route::post('/bookings/{booking}/checkout', [StaffBookingController::class, 'checkoutGear'])->name('bookings.checkout');
         Route::post('/bookings/{booking}/return', [StaffBookingController::class, 'processReturn'])->name('bookings.return');
+        Route::post('/damage-reports/{damageReport}/pay', [StaffBookingController::class, 'markDamagePaid'])->name('damage-reports.pay');
 
         // Returns Status & Overdue Report
         Route::get('/returns', [StaffController::class, 'returns'])->name('returns');
 
-        // Cancellations Approval
+        // Cancellations Confirmation (No Staff rejection to prevent looping)
         Route::get('/cancellations', [StaffCancellationController::class, 'index'])->name('cancellations.index');
         Route::post('/cancellations/{cancellation}/approve', [StaffCancellationController::class, 'approve'])->name('cancellations.approve');
-        Route::post('/cancellations/{cancellation}/reject', [StaffCancellationController::class, 'reject'])->name('cancellations.reject');
 
         // Staff CRUD for Camping Items & Articles
         Route::resource('items', StaffItemController::class)->except(['show']);

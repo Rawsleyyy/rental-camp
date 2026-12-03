@@ -9,6 +9,17 @@
 
     <x-admin-flash />
 
+    @if ($errors->any())
+        <div class="mb-6 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-red-900">
+            <p class="text-sm font-bold mb-1">Periksa kembali data formulir:</p>
+            <ul class="list-disc list-inside text-xs space-y-1">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <!-- Left Column: Info & Items -->
         <div class="lg:col-span-7 space-y-6">
@@ -64,7 +75,14 @@
                             <tbody class="divide-y divide-canvas-border/60">
                                 @foreach ($booking->bookingItems as $bi)
                                     <tr>
-                                        <td class="px-4 py-3 font-medium text-ink">{{ $bi->item->name ?? 'Alat Camping' }}</td>
+                                        <td class="px-4 py-3 font-medium text-ink">
+                                            {{ $bi->item->name ?? 'Alat Camping' }}
+                                            @if ($bi->item?->is_package && count($bi->item->package_items_list) > 0)
+                                                <span class="block text-[11px] text-ink-muted mt-0.5">
+                                                    Isi Paket: {{ implode(', ', $bi->item->package_items_list) }}
+                                                </span>
+                                            @endif
+                                        </td>
                                         <td class="px-4 py-3 text-center font-bold text-ink">{{ $bi->quantity }}</td>
                                         <td class="px-4 py-3 text-right text-ink-muted">Rp {{ number_format($bi->price_at_booking, 0, ',', '.') }}</td>
                                     </tr>
@@ -76,7 +94,7 @@
 
                 @if ($booking->rejection_reason)
                     <div class="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-900">
-                        <strong class="font-bold">Alasan Penolakan Sewa:</strong> {{ $booking->rejection_reason }}
+                        <strong class="font-bold">Keterangan Penolakan / Pembatalan:</strong> {{ $booking->rejection_reason }}
                     </div>
                 @endif
 
@@ -109,10 +127,10 @@
                 @endif
 
                 @if ($booking->status === 'returned')
-                    <div class="rounded-2xl border border-canvas-border bg-canvas-warm p-5 space-y-2 text-xs">
+                    <div class="rounded-2xl border border-canvas-border bg-canvas-warm p-5 space-y-3 text-xs">
                         <p class="font-bold text-sm text-ink">Ringkasan Pengembalian</p>
                         <p>Tanggal Kembali Aktual: <strong>{{ $booking->returned_at?->format('d M Y H:i') }}</strong></p>
-                        <p>Kondisi Alat: <strong class="uppercase">{{ str_replace('_', ' ', $booking->return_condition ?? 'baik') }}</strong></p>
+                        <p>Kondisi Alat Keseluruhan: <strong class="uppercase">{{ str_replace('_', ' ', $booking->return_condition ?? 'baik') }}</strong></p>
                         <p>Status Waktu:
                             @if ($booking->is_late)
                                 <span class="text-red-600 font-bold">Terlambat {{ $booking->late_days }} Hari (Denda Telat: Rp {{ number_format($booking->late_fee, 0, ',', '.') }})</span>
@@ -126,6 +144,48 @@
                         <p class="pt-1 text-sm font-bold text-ink">
                             Total Denda Keseluruhan: Rp {{ number_format($booking->total_penalty, 0, ',', '.') }}
                         </p>
+
+                        @if ($booking->damageReports->isNotEmpty())
+                            <div class="pt-3 border-t border-canvas-border/70 space-y-2">
+                                <p class="font-bold text-ink">Detail Laporan Kerusakan &amp; Pelunasan:</p>
+                                @foreach ($booking->damageReports as $report)
+                                    <div class="rounded-xl bg-white border border-canvas-border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <div>
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="font-semibold text-ink">{{ $report->item?->name ?? 'Alat Camping' }}</span>
+                                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-red-50 text-red-700 border border-red-200">
+                                                    {{ $report->condition_label }} ({{ $report->damaged_quantity }} unit)
+                                                </span>
+                                                @if ($report->stock_deducted)
+                                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-earth-100 text-earth-800">
+                                                        Stok dikurangi {{ $report->damaged_quantity }}
+                                                    </span>
+                                                @endif
+                                            </div>
+                                            <p class="text-[11px] text-ink-muted mt-1">{{ $report->description }}</p>
+                                        </div>
+
+                                        <div class="flex items-center gap-3 shrink-0">
+                                            <div class="text-right">
+                                                <p class="font-bold text-ink">Rp {{ number_format($report->penalty_fee, 0, ',', '.') }}</p>
+                                                <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold {{ $report->is_paid ? 'bg-meadow-50 text-meadow-700' : 'bg-red-50 text-red-700' }}">
+                                                    {{ $report->is_paid ? 'Lunas' : 'Belum Dibayar' }}
+                                                </span>
+                                            </div>
+
+                                            @if (! $report->is_paid)
+                                                <form method="POST" action="{{ route('staff.damage-reports.pay', $report) }}">
+                                                    @csrf
+                                                    <button type="submit" class="px-3.5 py-1.5 rounded-full bg-meadow-500 text-white text-[11px] font-semibold hover:bg-meadow-600 transition">
+                                                        Tandai Lunas
+                                                    </button>
+                                                </form>
+                                            @endif
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
                     </div>
                 @endif
             </div>
@@ -134,16 +194,32 @@
         <!-- Right Column: Contextual Action Panel -->
         <div class="lg:col-span-5 space-y-6">
             @if ($booking->status === 'pending')
-                <!-- Pending: Approve or Reject -->
+                <!-- Pending: Approve (with 10/20 min payment timer choice) or Reject -->
                 <div data-aos="fade-up" class="bg-white rounded-3xl border border-canvas-border shadow-sm p-6 sm:p-8 space-y-5">
                     <div>
                         <p class="text-[11px] font-bold uppercase tracking-widest text-earth-600">Tindakan Diperlukan</p>
                         <h3 class="font-display text-xl font-bold text-ink mt-1">Persetujuan Sewa (ACC)</h3>
-                        <p class="text-xs text-ink-muted mt-1">Menyetujui booking akan otomatis menghasilkan <strong>Kode Unik 3 Digit</strong> untuk proses transfer penyewa.</p>
+                        <p class="text-xs text-ink-muted mt-1">Menyetujui booking akan menghasilkan <strong>Kode Unik 3 Digit</strong> sekaligus mengaktifkan batas waktu pembayaran otomatis.</p>
                     </div>
 
-                    <form method="POST" action="{{ route('staff.bookings.approve', $booking) }}">
+                    <form method="POST" action="{{ route('staff.bookings.approve', $booking) }}" class="space-y-4">
                         @csrf
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-ink-muted mb-2">
+                                Batas Durasi Pembayaran Penyewa
+                            </label>
+                            <div class="grid grid-cols-2 gap-3">
+                                <label class="flex items-center gap-2 p-3 rounded-xl border border-canvas-border bg-canvas-warm/50 cursor-pointer hover:border-meadow-500">
+                                    <input type="radio" name="payment_duration" value="10" class="text-meadow-500 focus:ring-meadow-500">
+                                    <span class="text-xs font-semibold text-ink">10 Menit</span>
+                                </label>
+                                <label class="flex items-center gap-2 p-3 rounded-xl border border-meadow-300 bg-meadow-50/60 cursor-pointer hover:border-meadow-500">
+                                    <input type="radio" name="payment_duration" value="20" checked class="text-meadow-500 focus:ring-meadow-500">
+                                    <span class="text-xs font-semibold text-ink">20 Menit (Standar)</span>
+                                </label>
+                            </div>
+                        </div>
+
                         <button type="submit" class="w-full py-3 rounded-full bg-meadow-500 text-white text-sm font-semibold hover:bg-meadow-600 transition shadow-sm shadow-meadow-500/20">
                             Setujui Sewa (ACC) &amp; Generate Kode Unik
                         </button>
@@ -171,18 +247,60 @@
                 </div>
 
             @elseif ($booking->status === 'approved')
-                <div data-aos="fade-up" class="bg-white rounded-3xl border border-skyblock-200 shadow-sm p-6 sm:p-8 space-y-3">
-                    <p class="text-[11px] font-bold uppercase tracking-widest text-skyblock-700">Menunggu Pembayaran</p>
-                    <h3 class="font-display text-xl font-bold text-ink">Kode Unik: <span class="font-mono text-earth-700">{{ $booking->unique_code }}</span></h3>
-                    <p class="text-xs text-ink-muted">
-                        Total yang harus ditransfer penyewa adalah <strong class="text-ink">Rp {{ number_format($booking->payable_total, 0, ',', '.') }}</strong>.
-                        Staff dapat memverifikasi setelah penyewa mengunggah bukti pembayaran.
-                    </p>
+                <div data-aos="fade-up" class="bg-white rounded-3xl border border-skyblock-200 shadow-sm p-6 sm:p-8 space-y-4">
+                    <div>
+                        <p class="text-[11px] font-bold uppercase tracking-widest text-skyblock-700">Menunggu Pembayaran</p>
+                        <h3 class="font-display text-xl font-bold text-ink mt-1">Kode Unik: <span class="font-mono text-earth-700">{{ $booking->unique_code }}</span></h3>
+                        <p class="text-xs text-ink-muted mt-1">
+                            Total yang harus ditransfer penyewa adalah <strong class="text-ink">Rp {{ number_format($booking->payable_total, 0, ',', '.') }}</strong>.
+                        </p>
+                    </div>
+
+                    @if ($booking->payment_deadline_at)
+                        <div
+                            x-data="{
+                                deadlineMs: new Date(@js($booking->payment_deadline_at->toIso8601String())).getTime(),
+                                remaining: {{ $booking->payment_remaining_seconds }},
+                                init() {
+                                    setInterval(() => {
+                                        this.remaining = Math.max(0, Math.floor((this.deadlineMs - Date.now()) / 1000));
+                                    }, 1000);
+                                },
+                                get formatted() {
+                                    const m = String(Math.floor(this.remaining / 60)).padStart(2, '0');
+                                    const s = String(this.remaining % 60).padStart(2, '0');
+                                    return m + ':' + s;
+                                }
+                            }"
+                            class="rounded-2xl border border-skyblock-200 bg-skyblock-50 p-3.5 text-xs text-skyblock-900 flex items-center justify-between gap-2"
+                        >
+                            <span>Batas Bayar: <strong>{{ $booking->payment_deadline_at->format('d M Y H:i') }}</strong></span>
+                            <span class="font-mono font-bold" x-text="remaining > 0 ? 'Sisa ' + formatted : 'Kedaluwarsa'"></span>
+                        </div>
+                    @endif
+
                     @if ($booking->payment_rejection_reason)
                         <div class="rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-800">
                             <strong>Penolakan Bukti Sebelumnya:</strong> {{ $booking->payment_rejection_reason }}
                         </div>
                     @endif
+
+                    <form method="POST" action="{{ route('staff.bookings.cancel-unpaid', $booking) }}" class="pt-4 border-t border-canvas-border/70 space-y-3" onsubmit="return confirm('Batalkan transaksi yang belum dibayar ini?');">
+                        @csrf
+                        <label for="cancel_unpaid_reason" class="block text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                            Batalkan Transaksi Belum Bayar
+                        </label>
+                        <input
+                            type="text"
+                            id="cancel_unpaid_reason"
+                            name="reason"
+                            placeholder="Alasan pembatalan (opsional, misal: melewati batas pembayaran)..."
+                            class="w-full rounded-xl border-canvas-border bg-canvas-warm/60 text-xs text-ink focus:bg-white focus:border-red-600 focus:ring-red-600"
+                        >
+                        <button type="submit" class="w-full py-2.5 rounded-full border border-red-300 text-red-700 text-xs font-semibold hover:bg-red-50 transition">
+                            Batalkan Transaksi (Belum Bayar)
+                        </button>
+                    </form>
                 </div>
 
             @elseif ($booking->status === 'waiting_verification')
@@ -308,9 +426,23 @@
                 </div>
 
             @elseif ($booking->status === 'ongoing')
-                <!-- Ongoing: Return Processing & Auto Penalty Calculator -->
+                <!-- Ongoing: Per-Item Return Inspection, Stock Adjustment & Auto Penalty Calculator -->
                 @php
                     $dailyAverage = (float) $booking->total_price / max(1, (int) $booking->total_days);
+                    $initialReturnItems = $booking->bookingItems->mapWithKeys(function ($bi) {
+                        $oldCond = old("return_items.{$bi->id}.condition", 'baik');
+                        return [
+                            $bi->id => [
+                                'condition' => $oldCond,
+                                'damaged_quantity' => (int) old("return_items.{$bi->id}.damaged_quantity", 1),
+                                'damage_fee' => (int) old("return_items.{$bi->id}.damage_fee", 0),
+                                'damage_notes' => (string) old("return_items.{$bi->id}.damage_notes", ''),
+                                'deduct_stock' => old("return_items.{$bi->id}.deduct_stock") !== null
+                                    ? (bool) old("return_items.{$bi->id}.deduct_stock")
+                                    : in_array($oldCond, ['rusak_berat', 'hilang'], true),
+                            ],
+                        ];
+                    })->all();
                 @endphp
                 <div
                     data-aos="fade-up"
@@ -318,8 +450,18 @@
                         endDate: '{{ $booking->end_date->toDateString() }}',
                         returnedAt: '{{ old('returned_at', now()->toDateString()) }}',
                         dailyAverage: {{ round($dailyAverage, 4) }},
-                        condition: '{{ old('return_condition', 'baik') }}',
-                        damageFee: {{ (int) old('damage_fee', 0) }},
+                        itemsState: @js($initialReturnItems),
+                        onConditionChange(id) {
+                            const row = this.itemsState[id];
+                            if (!row) return;
+                            if (row.condition === 'baik') {
+                                row.damage_fee = 0;
+                                row.damage_notes = '';
+                                row.deduct_stock = false;
+                            } else {
+                                row.deduct_stock = (row.condition === 'rusak_berat' || row.condition === 'hilang');
+                            }
+                        },
                         get lateDays() {
                             if (!this.returnedAt || !this.endDate) return 0;
                             const end = new Date(this.endDate + 'T00:00:00');
@@ -330,8 +472,16 @@
                         get lateFee() {
                             return Math.round(this.dailyAverage * this.lateDays);
                         },
+                        get damageFeeTotal() {
+                            return Object.values(this.itemsState).reduce((sum, item) => {
+                                return sum + (item.condition !== 'baik' ? (parseInt(item.damage_fee, 10) || 0) : 0);
+                            }, 0);
+                        },
+                        get hasDamagedItem() {
+                            return Object.values(this.itemsState).some(item => item.condition !== 'baik');
+                        },
                         get totalPenalty() {
-                            return this.lateFee + (parseInt(this.damageFee, 10) || 0);
+                            return this.lateFee + this.damageFeeTotal;
                         },
                         formatRp(val) {
                             return 'Rp ' + Number(val || 0).toLocaleString('id-ID');
@@ -341,9 +491,9 @@
                 >
                     <div>
                         <p class="text-[11px] font-bold uppercase tracking-widest text-skyblock-700">Check-in Pengembalian</p>
-                        <h3 class="font-display text-xl font-bold text-ink mt-1">Proses Pengembalian Alat</h3>
+                        <h3 class="font-display text-xl font-bold text-ink mt-1">Inspeksi &amp; Pengembalian Alat</h3>
                         <p class="text-xs text-ink-muted mt-1">
-                            Batas pengembalian: <strong class="text-ink">{{ $booking->end_date->format('d M Y') }}</strong> &middot; Tarif rata-rata harian: <strong class="text-ink">Rp {{ number_format($dailyAverage, 0, ',', '.') }}/hari</strong>
+                            Batas pengembalian: <strong class="text-ink">{{ $booking->end_date->format('d M Y') }}</strong> &middot; Tarif rata-rata: <strong class="text-ink">Rp {{ number_format($dailyAverage, 0, ',', '.') }}/hari</strong>
                         </p>
                     </div>
 
@@ -369,79 +519,127 @@
                             class="rounded-2xl border p-4 text-xs space-y-1"
                         >
                             <template x-if="lateDays === 0">
-                                <p class="font-bold">Status: Dikembalikan Tepat Waktu (Denda Telat: Rp 0)</p>
+                                <p class="font-bold">Status Waktu: Dikembalikan Tepat Waktu (Denda Telat: Rp 0)</p>
                             </template>
                             <template x-if="lateDays > 0">
                                 <div>
-                                    <p class="font-bold" x-text="'Status: Terlambat ' + lateDays + ' Hari'"></p>
+                                    <p class="font-bold" x-text="'Status Waktu: Terlambat ' + lateDays + ' Hari'"></p>
                                     <p class="mt-0.5" x-text="'Estimasi Denda Keterlambatan: ' + formatRp(lateFee)"></p>
                                 </div>
                             </template>
                         </div>
 
-                        <div>
-                            <label for="return_condition" class="block text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1.5">
-                                Kondisi Barang Saat Kembali <span class="text-red-500">*</span>
-                            </label>
-                            <select
-                                id="return_condition"
-                                name="return_condition"
-                                x-model="condition"
-                                class="w-full rounded-xl border-canvas-border bg-canvas-warm/60 text-sm text-ink focus:bg-white focus:border-meadow-500 focus:ring-meadow-500"
-                            >
-                                <option value="baik">Baik (Lengkap &amp; Utuh)</option>
-                                <option value="rusak_ringan">Rusak Ringan</option>
-                                <option value="rusak_berat">Rusak Berat</option>
-                                <option value="hilang">Hilang</option>
-                            </select>
+                        <!-- Per-Item Condition Inspection -->
+                        <div class="space-y-3">
+                            <p class="text-xs font-bold uppercase tracking-wider text-ink-muted">Inspeksi Kondisi Per Item</p>
+
+                            @foreach ($booking->bookingItems as $bi)
+                                <div class="rounded-2xl border border-canvas-border bg-canvas-warm/70 p-4 space-y-3">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <p class="text-sm font-bold text-ink">{{ $bi->item->name ?? 'Alat Camping' }}</p>
+                                        <span class="px-2.5 py-0.5 rounded-full bg-white border border-canvas-border text-[11px] font-bold text-ink">
+                                            {{ $bi->quantity }} Unit
+                                        </span>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">Kondisi Saat Kembali</label>
+                                        <select
+                                            name="return_items[{{ $bi->id }}][condition]"
+                                            x-model="itemsState[{{ $bi->id }}].condition"
+                                            @change="onConditionChange({{ $bi->id }})"
+                                            class="w-full rounded-xl border-canvas-border bg-white text-xs text-ink focus:border-meadow-500 focus:ring-meadow-500"
+                                        >
+                                            <option value="baik">Baik (Lengkap &amp; Utuh)</option>
+                                            <option value="rusak_ringan">Rusak Ringan (Perlu Servis Kecil)</option>
+                                            <option value="rusak_berat">Rusak Berat (Tidak Layak Pakai)</option>
+                                            <option value="hilang">Hilang</option>
+                                        </select>
+                                    </div>
+
+                                    <div x-show="itemsState[{{ $bi->id }}].condition !== 'baik'" x-cloak class="space-y-3 pt-2 border-t border-canvas-border/70">
+                                        <div class="grid grid-cols-2 gap-3">
+                                            <div>
+                                                <label class="block text-[11px] font-semibold text-ink-muted mb-1">Unit Bermasalah (Maks {{ $bi->quantity }})</label>
+                                                <input
+                                                    type="number"
+                                                    name="return_items[{{ $bi->id }}][damaged_quantity]"
+                                                    min="1"
+                                                    max="{{ $bi->quantity }}"
+                                                    x-model.number="itemsState[{{ $bi->id }}].damaged_quantity"
+                                                    :disabled="itemsState[{{ $bi->id }}].condition === 'baik'"
+                                                    class="w-full rounded-xl border-canvas-border bg-white text-xs text-ink focus:border-meadow-500 focus:ring-meadow-500"
+                                                >
+                                            </div>
+                                            <div>
+                                                <label class="block text-[11px] font-semibold text-ink-muted mb-1">Denda Kerusakan (Rp)</label>
+                                                <input
+                                                    type="number"
+                                                    name="return_items[{{ $bi->id }}][damage_fee]"
+                                                    min="0"
+                                                    step="1000"
+                                                    x-model.number="itemsState[{{ $bi->id }}].damage_fee"
+                                                    :disabled="itemsState[{{ $bi->id }}].condition === 'baik'"
+                                                    class="w-full rounded-xl border-canvas-border bg-white text-xs text-ink focus:border-meadow-500 focus:ring-meadow-500"
+                                                >
+                                            </div>
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-[11px] font-semibold text-ink-muted mb-1">
+                                                Keterangan Kerusakan / Kehilangan <span class="text-red-500">*</span>
+                                            </label>
+                                            <textarea
+                                                name="return_items[{{ $bi->id }}][damage_notes]"
+                                                rows="2"
+                                                x-model="itemsState[{{ $bi->id }}].damage_notes"
+                                                :required="itemsState[{{ $bi->id }}].condition !== 'baik'"
+                                                :disabled="itemsState[{{ $bi->id }}].condition === 'baik'"
+                                                placeholder="Wajib jelaskan bagian rusak atau item yang hilang..."
+                                                class="w-full rounded-xl border-canvas-border bg-white text-xs text-ink focus:border-meadow-500 focus:ring-meadow-500"
+                                            ></textarea>
+                                        </div>
+
+                                        <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-ink">
+                                            <input type="hidden" name="return_items[{{ $bi->id }}][deduct_stock]" value="0">
+                                            <input
+                                                type="checkbox"
+                                                name="return_items[{{ $bi->id }}][deduct_stock]"
+                                                value="1"
+                                                x-model="itemsState[{{ $bi->id }}].deduct_stock"
+                                                class="rounded border-canvas-border text-red-600 focus:ring-red-600"
+                                            >
+                                            <span>Kurangi stok aktif katalog sesuai jumlah unit rusak berat / hilang</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            @endforeach
                         </div>
 
-                        <div>
-                            <label for="damaged_item_id" class="block text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1.5">
-                                Item Terkait (Jika Ada Kerusakan/Kehilangan)
+                        <div x-show="damageFeeTotal > 0" x-cloak class="rounded-2xl border border-meadow-200 bg-meadow-50/70 p-3.5">
+                            <label class="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-meadow-900">
+                                <input type="checkbox" name="damage_is_paid" value="1" class="rounded border-meadow-300 text-meadow-600 focus:ring-meadow-500">
+                                <span>Denda kerusakan sudah dibayar lunas oleh penyewa di tempat (Lunas)</span>
                             </label>
-                            <select id="damaged_item_id" name="damaged_item_id" class="w-full rounded-xl border-canvas-border bg-canvas-warm/60 text-sm text-ink focus:bg-white focus:border-meadow-500 focus:ring-meadow-500">
-                                @foreach ($booking->bookingItems as $bi)
-                                    <option value="{{ $bi->item_id }}">{{ $bi->item->name ?? 'Alat Camping' }} ({{ $bi->quantity }} unit)</option>
-                                @endforeach
-                            </select>
                         </div>
 
-                        <div>
-                            <label for="damage_fee" class="block text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1.5">
-                                Denda Kerusakan / Kehilangan (Rp)
-                            </label>
-                            <input
-                                type="number"
-                                id="damage_fee"
-                                name="damage_fee"
-                                min="0"
-                                step="1000"
-                                x-model.number="damageFee"
-                                class="w-full rounded-xl border-canvas-border bg-canvas-warm/60 text-sm text-ink focus:bg-white focus:border-meadow-500 focus:ring-meadow-500"
-                            >
-                        </div>
-
-                        <div>
-                            <label for="damage_notes" class="block text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1.5">
-                                Catatan Kondisi / Kerusakan
-                            </label>
-                            <textarea
-                                id="damage_notes"
-                                name="damage_notes"
-                                rows="2"
-                                placeholder="Opsional: catat kondisi frame, resleting, kelengkapan pasak, dll..."
-                                class="w-full rounded-xl border-canvas-border bg-canvas-warm/60 text-sm text-ink focus:bg-white focus:border-meadow-500 focus:ring-meadow-500"
-                            >{{ old('damage_notes') }}</textarea>
-                        </div>
-
-                        <div class="rounded-2xl bg-gradient-to-br from-earth-600 to-earth-500 text-white p-4 flex items-center justify-between text-xs">
-                            <span class="text-earth-50 font-medium">Total Denda (Telat + Kerusakan)</span>
-                            <span class="font-display text-xl font-bold text-white" x-text="formatRp(totalPenalty)"></span>
+                        <div class="rounded-2xl bg-gradient-to-br from-earth-600 to-earth-500 text-white p-4 space-y-1 text-xs">
+                            <div class="flex justify-between text-earth-100">
+                                <span>Denda Keterlambatan</span>
+                                <span x-text="formatRp(lateFee)"></span>
+                            </div>
+                            <div class="flex justify-between text-earth-100">
+                                <span>Total Denda Kerusakan / Hilang</span>
+                                <span x-text="formatRp(damageFeeTotal)"></span>
+                            </div>
+                            <div class="pt-2 border-t border-white/20 flex items-center justify-between">
+                                <span class="text-white font-semibold">Total Denda Keseluruhan</span>
+                                <span class="font-display text-xl font-bold text-white" x-text="formatRp(totalPenalty)"></span>
+                            </div>
                         </div>
 
                         <button type="submit" class="w-full py-3 rounded-full bg-meadow-500 text-white text-sm font-semibold hover:bg-meadow-600 transition shadow-sm shadow-meadow-500/20">
-                            Selesaikan Pengembalian &amp; Simpan Denda
+                            Selesaikan Pengembalian &amp; Simpan Laporan
                         </button>
                     </form>
                 </div>

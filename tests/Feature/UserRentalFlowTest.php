@@ -271,24 +271,49 @@ class UserRentalFlowTest extends TestCase
         $this->assertSame('confirmed', $approvedBooking->status);
         $this->assertNotNull($approvedBooking->paid_at);
 
-        // After confirmation: /cek-booking displays Pickup Card with SVG QR Code
+        // After confirmation: /cek-booking displays Pickup & Return Card with SVG QR Code
         $this->post('/cek-booking', [
             'booking_code' => 'RWL-20261122-1234',
             'contact' => $user->phone,
         ])->assertOk()
-            ->assertSee('Kartu Pengambilan Alat', false)
+            ->assertSee('Kartu Pengambilan dan Pengembalian Alat Camping', false)
             ->assertSee('Carrier 60L')
             ->assertSee('<svg', false);
 
-        // User submits cancellation request
+        // Once booking enters rental process (confirmed), user cancellation is blocked
         $this->actingAs($user)
             ->post(route('bookings.cancel', $approvedBooking), [
+                'reason' => 'Perubahan jadwal keberangkatan mendadak.',
+            ])
+            ->assertRedirect(route('profile.edit', ['tab' => 'cancellations']))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseMissing('cancellations', [
+            'booking_id' => $approvedBooking->id,
+        ]);
+
+        // Pending (pre-rental) booking can still submit a cancellation request
+        $pendingBooking = Booking::create([
+            'user_id' => $user->id,
+            'booking_code' => 'RWL-20261122-1299',
+            'start_date' => now()->addDays(5)->toDateString(),
+            'end_date' => now()->addDays(6)->toDateString(),
+            'total_days' => 2,
+            'contact_name' => $user->name,
+            'contact_email' => $user->email,
+            'contact_phone' => $user->phone,
+            'total_price' => 100000,
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('bookings.cancel', $pendingBooking), [
                 'reason' => 'Perubahan jadwal keberangkatan mendadak.',
             ])
             ->assertRedirect(route('profile.edit', ['tab' => 'cancellations']));
 
         $this->assertDatabaseHas('cancellations', [
-            'booking_id' => $approvedBooking->id,
+            'booking_id' => $pendingBooking->id,
             'user_id' => $user->id,
             'status' => 'pending',
         ]);

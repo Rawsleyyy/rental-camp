@@ -113,6 +113,11 @@
                                 <span class="inline-flex px-3 py-1 rounded-full border text-xs font-semibold {{ $badgeMap[$booking->status] ?? 'bg-canvas-warm text-ink border-canvas-border' }}">
                                     {{ $labelMap[$booking->status] ?? ucfirst($booking->status) }}
                                 </span>
+                                @if ($booking->status === 'approved' && $booking->payment_deadline_at)
+                                    <span class="block mt-1 text-[11px] font-medium text-skyblock-700">
+                                        Batas bayar: {{ $booking->payment_deadline_at->format('H:i') }} ({{ $booking->payment_deadline_at->format('d M') }})
+                                    </span>
+                                @endif
                                 @if ($booking->status === 'ongoing' && now()->startOfDay()->gt($booking->end_date))
                                     <span class="block mt-1 text-[11px] font-bold text-red-600">
                                         OVERDUE {{ $booking->end_date->copy()->startOfDay()->diffInDays(now()->startOfDay()) }} Hari
@@ -126,6 +131,13 @@
                                             @csrf
                                             <button type="submit" class="px-3.5 py-1.5 rounded-full bg-meadow-500 text-white text-xs font-semibold hover:bg-meadow-600 transition">
                                                 ACC
+                                            </button>
+                                        </form>
+                                    @elseif ($booking->status === 'approved')
+                                        <form method="POST" action="{{ route('staff.bookings.cancel-unpaid', $booking) }}" onsubmit="return confirm('Batalkan transaksi yang belum dibayar ini?');">
+                                            @csrf
+                                            <button type="submit" class="px-3.5 py-1.5 rounded-full border border-red-200 text-red-600 text-xs font-semibold hover:bg-red-50 transition">
+                                                Batalkan
                                             </button>
                                         </form>
                                     @elseif ($booking->status === 'confirmed')

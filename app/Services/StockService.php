@@ -16,6 +16,7 @@ class StockService
     public const BLOCKING_STATUSES = [
         'pending',
         'approved',
+        'waiting_verification',
         'confirmed',
         'ongoing',
     ];
@@ -25,6 +26,8 @@ class StockService
      */
     public function getAvailableStock(int $itemId, string $startDate, string $endDate): int
     {
+        BookingExpirationService::cancelExpired();
+
         $item = Item::findOrFail($itemId);
 
         $bookedQuantity = (int) BookingItem::query()

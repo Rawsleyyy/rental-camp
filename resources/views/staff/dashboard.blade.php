@@ -84,6 +84,65 @@
         </a>
     </div>
 
+    <!-- Hasil Penilaian Kinerja dari Admin -->
+    <div data-aos="fade-up" data-aos-delay="120" class="bg-white rounded-3xl border border-canvas-border shadow-sm overflow-hidden mb-8">
+        <div class="px-7 py-5 border-b border-canvas-border/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <p class="text-[11px] font-bold uppercase tracking-widest text-earth-600">Evaluasi Kinerja</p>
+                <h2 class="font-display text-xl text-ink mt-0.5">Hasil Penilaian Staff dari Admin</h2>
+            </div>
+            @if ($averageEvaluationScore !== null)
+                <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-meadow-50 border border-meadow-200">
+                    <span class="font-display text-2xl font-bold text-meadow-700">&#9733; {{ number_format($averageEvaluationScore, 2) }}</span>
+                    <div class="text-xs leading-tight">
+                        <span class="block font-bold text-ink">Rata-Rata Nilai</span>
+                        <span class="text-ink-muted">{{ $totalEvaluationsCount }} evaluasi</span>
+                    </div>
+                </div>
+            @endif
+        </div>
+
+        @if ($latestEvaluations->isEmpty())
+            <div class="px-7 py-8 text-center text-sm text-ink-muted">
+                Belum ada hasil penilaian kinerja yang diberikan oleh Admin untuk akun Anda.
+            </div>
+        @else
+            <div class="p-6 sm:p-7 space-y-4">
+                @foreach ($latestEvaluations as $evaluation)
+                    <div class="rounded-2xl border border-canvas-border bg-canvas-warm/70 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div class="space-y-1.5">
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <span class="px-3 py-1 rounded-full bg-meadow-500 text-white text-xs font-bold">
+                                    &#9733; {{ number_format($evaluation->overall_rating, 2) }} / 5.00
+                                </span>
+                                <span class="px-3 py-1 rounded-full bg-white border border-canvas-border text-xs font-semibold text-ink">
+                                    {{ $evaluation->grade_label }}
+                                </span>
+                                <span class="text-xs font-bold text-earth-700">Periode: {{ $evaluation->period }}</span>
+                                <span class="text-xs text-ink-muted">&middot; Dinilai {{ $evaluation->admin?->name ?? 'Admin' }} ({{ $evaluation->created_at?->format('d M Y') }})</span>
+                            </div>
+                            <p class="text-xs text-ink-muted">
+                                {{ $evaluation->notes ?: 'Tidak ada catatan tambahan dari Admin.' }}
+                            </p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 text-xs shrink-0">
+                            <span class="px-3 py-1.5 rounded-xl bg-white border border-canvas-border text-ink">
+                                Disiplin: <strong>{{ $evaluation->discipline_score }}/5</strong>
+                            </span>
+                            <span class="px-3 py-1.5 rounded-xl bg-white border border-canvas-border text-ink">
+                                Pelayanan: <strong>{{ $evaluation->service_score }}/5</strong>
+                            </span>
+                            <span class="px-3 py-1.5 rounded-xl bg-white border border-canvas-border text-ink">
+                                Ketelitian: <strong>{{ $evaluation->accuracy_score }}/5</strong>
+                            </span>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+    </div>
+
     <!-- Monitoring Pengembalian & Jatuh Tempo -->
     <div data-aos="fade-up" data-aos-delay="150" class="bg-white rounded-3xl border border-canvas-border shadow-sm overflow-hidden">
         <div class="px-7 py-5 border-b border-canvas-border/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

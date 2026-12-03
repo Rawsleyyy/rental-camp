@@ -8,6 +8,7 @@ use App\Models\BookingItem;
 use App\Models\Cancellation;
 use App\Models\Category;
 use App\Models\Item;
+use App\Services\BookingExpirationService;
 use App\Services\QrCodeService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -116,6 +117,8 @@ class PublicController extends Controller
      */
     public function checkBooking(Request $request, QrCodeService $qrCodeService): View
     {
+        BookingExpirationService::cancelExpired();
+
         $booking = null;
         $qrSvg = null;
         $searched = false;
@@ -164,6 +167,8 @@ class PublicController extends Controller
      */
     public function statistics(): View
     {
+        BookingExpirationService::cancelExpired();
+
         // 1. Monthly rental counts for the last 6 months
         $months = collect(range(5, 0))->map(fn (int $offset) => now()->startOfMonth()->subMonths($offset));
         $startWindow = $months->first()->copy()->startOfMonth();

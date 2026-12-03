@@ -16,6 +16,9 @@
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
 
+        <!-- AOS (Animate On Scroll) CSS -->
+        <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         <style>
             html,
@@ -205,6 +208,21 @@
                 </div>
             </div>
         </footer>
+
+        <!-- AOS (Animate On Scroll) JS & Global Init -->
+        <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                if (typeof AOS !== 'undefined') {
+                    AOS.init({
+                        once: true,
+                        duration: 750,
+                        easing: 'ease-out-cubic',
+                        offset: 60,
+                    });
+                }
+            });
+        </script>
 
         @stack('scripts')
     </body>

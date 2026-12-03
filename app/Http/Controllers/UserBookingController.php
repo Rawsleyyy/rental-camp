@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use App\Models\Cancellation;
+use App\Services\BookingExpirationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,6 +18,15 @@ class UserBookingController extends Controller
     public function pay(Request $request, Booking $booking): RedirectResponse
     {
         abort_if($booking->user_id !== Auth::id(), 403);
+
+        BookingExpirationService::cancelExpired();
+        $booking->refresh();
+
+        if ($booking->status === 'cancelled' || $booking->isPaymentExpired()) {
+            return redirect()
+                ->route('profile.edit', ['tab' => 'rentals'])
+                ->with('error', 'Batas waktu pembayaran telah berakhir sehingga penyewaan dibatalkan otomatis.');
+        }
 
         if ($booking->status !== 'approved') {
             return redirect()
@@ -54,6 +64,7 @@ class UserBookingController extends Controller
         $booking->update([
             'status' => 'waiting_verification',
             'unique_code' => $uniqueCode,
+            'payment_deadline_at' => null,
             'payment_method' => $validated['payment_method'],
             'payment_sender_name' => $validated['payment_sender_name'],
             'payment_proof' => $proofPath,
@@ -67,23 +78,22 @@ class UserBookingController extends Controller
     }
 
     /**
-     * Submit a cancellation request for an eligible booking.
+     * Submit a cancellation request strictly for pre-rental unpaid bookings (pending or approved).
      */
     public function cancel(Request $request, Booking $booking): RedirectResponse
     {
         abort_if($booking->user_id !== Auth::id(), 403);
 
-        if (! in_array($booking->status, ['pending', 'approved', 'waiting_verification', 'confirmed'], true)) {
+        BookingExpirationService::cancelExpired();
+        $booking->refresh();
+
+        if (! in_array($booking->status, ['pending', 'approved'], true)) {
             return redirect()
                 ->route('profile.edit', ['tab' => 'cancellations'])
-                ->with('error', 'Booking ini tidak dapat dibatalkan karena alat sudah diambil atau transaksi telah selesai.');
+                ->with('error', 'Booking ini tidak dapat dibatalkan karena sudah masuk ke proses pembayaran/penyewaan atau transaksi telah selesai.');
         }
 
-        $hasActiveCancellation = $booking->cancellations()
-            ->whereIn('status', ['pending', 'approved'])
-            ->exists();
-
-        if ($hasActiveCancellation) {
+        if ($booking->cancellations()->exists()) {
             return redirect()
                 ->route('profile.edit', ['tab' => 'cancellations'])
                 ->with('error', 'Pengajuan pembatalan untuk kode booking ini sudah pernah dikirim.');

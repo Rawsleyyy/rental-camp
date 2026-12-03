@@ -28,18 +28,20 @@
             }
         </style>
     </head>
-    <body class="font-sans text-ink antialiased selection:bg-meadow-500 selection:text-white">
-        <div class="min-h-screen flex flex-col sm:justify-center items-center px-4 py-10 bg-gradient-to-br from-skyblock-100 via-canvas to-earth-100/75 relative overflow-hidden">
-            <!-- Subtle Scenic Mountain Horizon -->
+    <body class="font-sans text-ink antialiased selection:bg-meadow-500 selection:text-white min-h-screen relative">
+        <!-- Seamless Full-Bleed Scenic Background -->
+        <div class="fixed inset-0 z-0 pointer-events-none overflow-hidden" aria-hidden="true">
             <img
                 src="{{ asset('storage/hero/alpine-meadow.jpg') }}"
                 alt=""
-                aria-hidden="true"
-                class="pointer-events-none absolute inset-x-0 bottom-0 w-full h-72 object-cover object-bottom opacity-15"
+                class="w-full h-full object-cover object-center opacity-30 scale-105"
             >
-            <div class="pointer-events-none absolute -top-24 left-1/4 w-[440px] h-[440px] rounded-full bg-skyblock-300/30 blur-3xl"></div>
-            <div class="pointer-events-none absolute bottom-0 right-1/4 w-[380px] h-[380px] rounded-full bg-meadow-200/30 blur-3xl"></div>
+            <div class="absolute inset-0 bg-gradient-to-b from-skyblock-100/80 via-canvas/75 to-earth-100/85 backdrop-blur-[2px]"></div>
+            <div class="absolute -top-24 left-1/4 w-[440px] h-[440px] rounded-full bg-skyblock-300/30 blur-3xl"></div>
+            <div class="absolute bottom-0 right-1/4 w-[380px] h-[380px] rounded-full bg-meadow-200/30 blur-3xl"></div>
+        </div>
 
+        <div class="relative z-10 min-h-screen flex flex-col sm:justify-center items-center px-4 py-10">
             <!-- Brand Header -->
             <div data-aos="fade-up" class="relative text-center">
                 <a href="{{ url('/') }}" class="inline-flex flex-col items-center gap-2.5 group">

@@ -41,6 +41,19 @@
                                         <p class="text-xs text-ink-muted mt-0.5">
                                             Rp {{ number_format($cart->item?->daily_rate ?? 0, 0, ',', '.') }} / hari &middot; Stok total: {{ $cart->item?->total_stock ?? 0 }} unit
                                         </p>
+                                        @if ($cart->item?->is_package && count($cart->item->package_items_list) > 0)
+                                            <div class="mt-2 rounded-xl bg-canvas-warm border border-canvas-border/70 px-3 py-2">
+                                                <p class="text-[10px] font-bold uppercase tracking-wider text-earth-600 mb-1">Isi Paket:</p>
+                                                <ul class="space-y-0.5">
+                                                    @foreach ($cart->item->package_items_list as $pkgLine)
+                                                        <li class="text-[11px] text-ink flex items-start gap-1.5">
+                                                            <span class="text-meadow-600 font-bold">&#10003;</span>
+                                                            <span>{{ $pkgLine }}</span>
+                                                        </li>
+                                                    @endforeach
+                                                </ul>
+                                            </div>
+                                        @endif
                                     </div>
                                 </div>
 

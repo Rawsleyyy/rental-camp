@@ -5,12 +5,15 @@ namespace App\Http\Controllers\Staff;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\DamageReport;
+use App\Models\Item;
 use App\Services\ActivityLogger;
+use App\Services\BookingExpirationService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class StaffBookingController extends Controller
@@ -20,6 +23,8 @@ class StaffBookingController extends Controller
      */
     public function index(Request $request): View
     {
+        BookingExpirationService::cancelExpired();
+
         $status = trim((string) $request->query('status', 'all'));
         $search = trim((string) $request->query('q', ''));
 
@@ -63,6 +68,8 @@ class StaffBookingController extends Controller
      */
     public function scan(Request $request): View|RedirectResponse
     {
+        BookingExpirationService::cancelExpired();
+
         $rawCode = trim((string) $request->input('booking_code', ''));
         $code = ltrim($rawCode, '#');
         $notFoundCode = null;
@@ -99,34 +106,42 @@ class StaffBookingController extends Controller
      */
     public function show(Booking $booking): View
     {
+        BookingExpirationService::cancelExpired();
+        $booking->refresh();
         $booking->load(['user', 'handoverStaff', 'bookingItems.item', 'cancellations', 'damageReports.item']);
 
         return view('staff.bookings.show', compact('booking'));
     }
 
     /**
-     * Approve a pending booking and generate a 3-digit unique transfer code.
+     * Approve a pending booking, generate a 3-digit unique code, and set 10/20 minute payment deadline.
      */
-    public function approve(Booking $booking): RedirectResponse
+    public function approve(Request $request, Booking $booking): RedirectResponse
     {
         if ($booking->status !== 'pending') {
             return back()->with('error', 'Hanya booking berstatus Pending yang dapat disetujui.');
         }
 
+        $validated = $request->validate([
+            'payment_duration' => ['nullable', 'integer', 'in:10,20'],
+        ]);
+
+        $duration = (int) ($validated['payment_duration'] ?? BookingExpirationService::DEFAULT_PAYMENT_MINUTES);
         $uniqueCode = random_int(100, 999);
 
         $booking->update([
             'status' => 'approved',
             'unique_code' => $uniqueCode,
+            'payment_deadline_at' => now()->addMinutes($duration),
             'rejection_reason' => null,
         ]);
 
         ActivityLogger::log(
             'ACC_BOOKING',
-            "Menyetujui pengajuan sewa {$booking->booking_code} dengan kode unik {$uniqueCode}."
+            "Menyetujui pengajuan sewa {$booking->booking_code} dengan kode unik {$uniqueCode} (batas bayar {$duration} menit)."
         );
 
-        return back()->with('success', "Booking {$booking->booking_code} disetujui (ACC) dengan kode unik {$uniqueCode}.");
+        return back()->with('success', "Booking {$booking->booking_code} disetujui (ACC) dengan kode unik {$uniqueCode}. Batas waktu bayar: {$duration} menit.");
     }
 
     /**
@@ -146,6 +161,7 @@ class StaffBookingController extends Controller
 
         $booking->update([
             'status' => 'rejected',
+            'payment_deadline_at' => null,
             'rejection_reason' => $validated['rejection_reason'],
         ]);
 
@@ -155,6 +171,34 @@ class StaffBookingController extends Controller
         );
 
         return back()->with('success', "Booking {$booking->booking_code} telah ditolak.");
+    }
+
+    /**
+     * Manually cancel an approved booking that has not been paid yet.
+     */
+    public function cancelUnpaid(Request $request, Booking $booking): RedirectResponse
+    {
+        if ($booking->status !== 'approved') {
+            return back()->with('error', 'Hanya booking berstatus Menunggu Pembayaran (Belum Bayar) yang dapat dibatalkan melalui aksi ini.');
+        }
+
+        $reason = trim((string) $request->input('reason', ''));
+        if ($reason === '') {
+            $reason = 'Dibatalkan oleh Staff karena melewati batas waktu atau belum melakukan pembayaran.';
+        }
+
+        $booking->update([
+            'status' => 'cancelled',
+            'payment_deadline_at' => null,
+            'rejection_reason' => $reason,
+        ]);
+
+        ActivityLogger::log(
+            'CANCEL_UNPAID_BOOKING',
+            "Membatalkan transaksi belum bayar {$booking->booking_code}. Alasan: {$reason}"
+        );
+
+        return back()->with('success', "Transaksi {$booking->booking_code} berhasil dibatalkan dan stok alat kembali tersedia.");
     }
 
     /**
@@ -169,6 +213,7 @@ class StaffBookingController extends Controller
         $booking->update([
             'status' => 'confirmed',
             'paid_at' => now(),
+            'payment_deadline_at' => null,
             'payment_rejection_reason' => null,
         ]);
 
@@ -181,7 +226,7 @@ class StaffBookingController extends Controller
     }
 
     /**
-     * Reject uploaded payment proof -> return status to approved so user can re-upload.
+     * Reject uploaded payment proof -> return status to approved with a fresh payment window.
      */
     public function rejectPayment(Request $request, Booking $booking): RedirectResponse
     {
@@ -197,6 +242,7 @@ class StaffBookingController extends Controller
 
         $booking->update([
             'status' => 'approved',
+            'payment_deadline_at' => now()->addMinutes(BookingExpirationService::DEFAULT_PAYMENT_MINUTES),
             'payment_rejection_reason' => $validated['payment_rejection_reason'],
         ]);
 
@@ -205,7 +251,7 @@ class StaffBookingController extends Controller
             "Menolak bukti pembayaran {$booking->booking_code}. Alasan: {$validated['payment_rejection_reason']}"
         );
 
-        return back()->with('success', "Bukti pembayaran {$booking->booking_code} ditolak dan dikembalikan ke penyewa untuk upload ulang.");
+        return back()->with('success', "Bukti pembayaran {$booking->booking_code} ditolak dan dikembalikan ke penyewa dengan batas upload ulang 20 menit.");
     }
 
     /**
@@ -286,7 +332,7 @@ class StaffBookingController extends Controller
     }
 
     /**
-     * Process return of ongoing rental with strict backend calculation for late fees & damage reports.
+     * Process return of ongoing rental with per-item damage inspection, stock deduction, and late fees.
      */
     public function processReturn(Request $request, Booking $booking): RedirectResponse
     {
@@ -294,15 +340,13 @@ class StaffBookingController extends Controller
             return back()->with('error', 'Hanya booking berstatus Sedang Disewa (Ongoing) yang dapat diproses pengembaliannya.');
         }
 
-        $validated = $request->validate([
-            'returned_at' => ['required', 'date'],
-            'return_condition' => ['required', 'in:baik,rusak_ringan,rusak_berat,hilang'],
-            'damage_fee' => ['nullable', 'integer', 'min:0'],
-            'damage_notes' => ['nullable', 'string', 'max:1000'],
-            'damaged_item_id' => ['nullable', 'exists:items,id'],
-        ]);
+        $booking->load('bookingItems.item');
 
-        $returnedDate = Carbon::parse($validated['returned_at'])->startOfDay();
+        $returnedAtRaw = $request->validate([
+            'returned_at' => ['required', 'date'],
+        ])['returned_at'];
+
+        $returnedDate = Carbon::parse($returnedAtRaw)->startOfDay();
         $endDate = $booking->end_date->copy()->startOfDay();
 
         $isLate = false;
@@ -316,49 +360,225 @@ class StaffBookingController extends Controller
             $lateFee = (int) round($dailyAverage * $lateDays);
         }
 
-        $damageFee = (int) ($validated['damage_fee'] ?? 0);
-        $condition = $validated['return_condition'];
-        $notes = trim((string) ($validated['damage_notes'] ?? ''));
+        $severityRank = [
+            'baik' => 0,
+            'rusak_ringan' => 1,
+            'rusak_berat' => 2,
+            'hilang' => 3,
+        ];
 
-        DB::transaction(function () use ($booking, $validated, $isLate, $lateDays, $lateFee, $damageFee, $condition, $notes) {
-            $booking->update([
-                'status' => 'returned',
-                'returned_at' => Carbon::parse($validated['returned_at'])->setTimeFrom(now()),
-                'return_condition' => $condition,
-                'is_late' => $isLate,
-                'late_days' => $lateDays,
-                'late_fee' => $lateFee,
-                'damage_fee' => $damageFee,
+        if ($request->has('return_items')) {
+            $validated = $request->validate([
+                'returned_at' => ['required', 'date'],
+                'damage_is_paid' => ['nullable', 'boolean'],
+                'return_items' => ['required', 'array'],
+                'return_items.*.condition' => ['required', 'in:baik,rusak_ringan,rusak_berat,hilang'],
+                'return_items.*.damaged_quantity' => ['nullable', 'integer', 'min:1'],
+                'return_items.*.damage_fee' => ['nullable', 'integer', 'min:0'],
+                'return_items.*.damage_notes' => ['nullable', 'string', 'max:1000'],
+                'return_items.*.deduct_stock' => ['nullable', 'boolean'],
             ]);
 
-            if ($damageFee > 0 || $condition !== 'baik') {
-                $targetItemId = $validated['damaged_item_id']
-                    ?? $booking->bookingItems()->value('item_id');
+            $returnItemsInput = $validated['return_items'];
+            $itemErrors = [];
+            $preparedReports = [];
+            $totalDamageFee = 0;
+            $overallCondition = 'baik';
 
-                if ($targetItemId) {
-                    $conditionLabel = str_replace('_', ' ', ucfirst($condition));
-                    $description = "Kondisi kembali: {$conditionLabel}." . ($notes !== '' ? " Catatan: {$notes}" : '');
+            foreach ($booking->bookingItems as $bi) {
+                $entry = $returnItemsInput[$bi->id] ?? ['condition' => 'baik'];
+                $itemCondition = $entry['condition'] ?? 'baik';
+
+                if (($severityRank[$itemCondition] ?? 0) > ($severityRank[$overallCondition] ?? 0)) {
+                    $overallCondition = $itemCondition;
+                }
+
+                if ($itemCondition === 'baik') {
+                    continue;
+                }
+
+                $damagedQty = (int) ($entry['damaged_quantity'] ?? 1);
+                if ($damagedQty < 1 || $damagedQty > $bi->quantity) {
+                    $itemErrors["return_items.{$bi->id}.damaged_quantity"] = "Jumlah unit bermasalah untuk {$bi->item?->name} harus antara 1 dan {$bi->quantity} unit.";
+                }
+
+                $notes = trim((string) ($entry['damage_notes'] ?? ''));
+                if (mb_strlen($notes) < 3) {
+                    $itemErrors["return_items.{$bi->id}.damage_notes"] = "Keterangan kerusakan/kehilangan wajib diisi untuk {$bi->item?->name} (minimal 3 karakter).";
+                }
+
+                $fee = max(0, (int) ($entry['damage_fee'] ?? 0));
+                $shouldDeduct = array_key_exists('deduct_stock', $entry)
+                    ? filter_var($entry['deduct_stock'], FILTER_VALIDATE_BOOLEAN)
+                    : in_array($itemCondition, ['rusak_berat', 'hilang'], true);
+
+                $totalDamageFee += $fee;
+
+                $preparedReports[] = [
+                    'item_id' => $bi->item_id,
+                    'condition' => $itemCondition,
+                    'damaged_quantity' => $damagedQty,
+                    'stock_deducted' => $shouldDeduct,
+                    'description' => $notes,
+                    'penalty_fee' => $fee,
+                ];
+            }
+
+            if ($itemErrors !== []) {
+                throw ValidationException::withMessages($itemErrors);
+            }
+
+            $isPaid = $totalDamageFee > 0 && $request->boolean('damage_is_paid');
+
+            DB::transaction(function () use ($booking, $returnedAtRaw, $overallCondition, $isLate, $lateDays, $lateFee, $totalDamageFee, $preparedReports, $isPaid) {
+                $now = now();
+
+                $booking->update([
+                    'status' => 'returned',
+                    'returned_at' => Carbon::parse($returnedAtRaw)->setTimeFrom($now),
+                    'return_condition' => $overallCondition,
+                    'is_late' => $isLate,
+                    'late_days' => $lateDays,
+                    'late_fee' => $lateFee,
+                    'damage_fee' => $totalDamageFee,
+                ]);
+
+                foreach ($preparedReports as $report) {
+                    if ($report['stock_deducted']) {
+                        $item = Item::lockForUpdate()->find($report['item_id']);
+                        if ($item) {
+                            $item->update([
+                                'total_stock' => max(0, (int) $item->total_stock - $report['damaged_quantity']),
+                            ]);
+                        }
+                    }
+
+                    $conditionLabel = match ($report['condition']) {
+                        'rusak_berat' => 'Rusak Berat',
+                        'hilang' => 'Hilang',
+                        default => 'Rusak Ringan',
+                    };
 
                     DamageReport::create([
                         'booking_id' => $booking->id,
-                        'item_id' => $targetItemId,
-                        'description' => $description,
-                        'penalty_fee' => $damageFee,
-                        'is_paid' => false,
+                        'item_id' => $report['item_id'],
+                        'condition' => $report['condition'],
+                        'damaged_quantity' => $report['damaged_quantity'],
+                        'stock_deducted' => $report['stock_deducted'],
+                        'description' => "Kondisi: {$conditionLabel} ({$report['damaged_quantity']} unit). Catatan: {$report['description']}",
+                        'penalty_fee' => $report['penalty_fee'],
+                        'is_paid' => $isPaid,
+                        'paid_at' => $isPaid ? $now : null,
                     ]);
                 }
-            }
-        });
+            });
+
+            $condition = $overallCondition;
+            $damageFee = $totalDamageFee;
+        } else {
+            // Backward-compatible single-item payload handling
+            $validated = $request->validate([
+                'returned_at' => ['required', 'date'],
+                'return_condition' => ['required', 'in:baik,rusak_ringan,rusak_berat,hilang'],
+                'damage_fee' => ['nullable', 'integer', 'min:0'],
+                'damage_notes' => ['nullable', 'string', 'max:1000'],
+                'damaged_item_id' => ['nullable', 'exists:items,id'],
+                'damaged_quantity' => ['nullable', 'integer', 'min:1'],
+                'damage_is_paid' => ['nullable', 'boolean'],
+            ]);
+
+            $condition = $validated['return_condition'];
+            $damageFee = $condition === 'baik' ? 0 : (int) ($validated['damage_fee'] ?? 0);
+            $notes = trim((string) ($validated['damage_notes'] ?? ''));
+            $damagedQty = (int) ($validated['damaged_quantity'] ?? 1);
+            $isPaid = $damageFee > 0 && $request->boolean('damage_is_paid');
+
+            DB::transaction(function () use ($booking, $validated, $isLate, $lateDays, $lateFee, $damageFee, $condition, $notes, $damagedQty, $isPaid) {
+                $now = now();
+
+                $booking->update([
+                    'status' => 'returned',
+                    'returned_at' => Carbon::parse($validated['returned_at'])->setTimeFrom($now),
+                    'return_condition' => $condition,
+                    'is_late' => $isLate,
+                    'late_days' => $lateDays,
+                    'late_fee' => $lateFee,
+                    'damage_fee' => $damageFee,
+                ]);
+
+                if ($condition !== 'baik') {
+                    $targetItemId = $validated['damaged_item_id']
+                        ?? $booking->bookingItems()->value('item_id');
+
+                    if ($targetItemId) {
+                        $bookingItem = $booking->bookingItems->firstWhere('item_id', (int) $targetItemId);
+                        $maxQty = $bookingItem ? max(1, (int) $bookingItem->quantity) : $damagedQty;
+                        $qty = min($damagedQty, $maxQty);
+                        $shouldDeduct = in_array($condition, ['rusak_berat', 'hilang'], true);
+
+                        if ($shouldDeduct) {
+                            $item = Item::lockForUpdate()->find($targetItemId);
+                            if ($item) {
+                                $item->update([
+                                    'total_stock' => max(0, (int) $item->total_stock - $qty),
+                                ]);
+                            }
+                        }
+
+                        $conditionLabel = str_replace('_', ' ', ucfirst($condition));
+                        $description = "Kondisi kembali: {$conditionLabel} ({$qty} unit)." . ($notes !== '' ? " Catatan: {$notes}" : '');
+
+                        DamageReport::create([
+                            'booking_id' => $booking->id,
+                            'item_id' => $targetItemId,
+                            'condition' => $condition,
+                            'damaged_quantity' => $qty,
+                            'stock_deducted' => $shouldDeduct,
+                            'description' => $description,
+                            'penalty_fee' => $damageFee,
+                            'is_paid' => $isPaid,
+                            'paid_at' => $isPaid ? $now : null,
+                        ]);
+                    }
+                }
+            });
+        }
 
         $totalPenalty = $lateFee + $damageFee;
 
         ActivityLogger::log(
             'RETURN_GEAR',
-            "Memproses pengembalian {$booking->booking_code} (Kondisi: {$condition}, Terlambat: {$lateDays} hari, Total Denda: Rp " . number_format($totalPenalty, 0, ',', '.') . ")."
+            "Memproses pengembalian {$booking->booking_code} (Kondisi: {$condition}, Terlambat: {$lateDays} hari, Total Denda: Rp " . number_format($totalPenalty, 0, ',', '.') . ').'
         );
 
         return redirect()
             ->route('staff.bookings.show', $booking)
-            ->with('success', "Pengembalian {$booking->booking_code} berhasil dicatat. Total denda: Rp " . number_format($totalPenalty, 0, ',', '.') . ".");
+            ->with('success', "Pengembalian {$booking->booking_code} berhasil dicatat. Total denda: Rp " . number_format($totalPenalty, 0, ',', '.') . '.');
+    }
+
+    /**
+     * Mark a damage report penalty as paid/settled.
+     */
+    public function markDamagePaid(DamageReport $damageReport): RedirectResponse
+    {
+        if ($damageReport->is_paid) {
+            return back()->with('error', 'Denda kerusakan ini sudah berstatus Lunas.');
+        }
+
+        $damageReport->load(['booking', 'item']);
+        $damageReport->update([
+            'is_paid' => true,
+            'paid_at' => now(),
+        ]);
+
+        $code = $damageReport->booking?->booking_code ?? "#{$damageReport->booking_id}";
+        $itemName = $damageReport->item?->name ?? 'Alat Camping';
+
+        ActivityLogger::log(
+            'PAY_DAMAGE_PENALTY',
+            "Mencatat pelunasan denda kerusakan {$itemName} untuk booking {$code} sebesar Rp " . number_format((int) $damageReport->penalty_fee, 0, ',', '.') . '.'
+        );
+
+        return back()->with('success', "Denda kerusakan untuk {$itemName} ({$code}) berhasil ditandai Lunas.");
     }
 }

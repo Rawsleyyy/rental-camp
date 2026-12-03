@@ -33,6 +33,8 @@ class ItemController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255', 'unique:items,slug'],
             'description' => ['required', 'string'],
+            'package_contents' => ['nullable', 'string', 'max:5000'],
+            'is_package' => ['nullable', 'boolean'],
             'type' => ['required', 'in:equipment,glamping'],
             'total_stock' => ['required', 'integer', 'min:0'],
             'daily_rate' => ['required', 'integer', 'min:0'],
@@ -48,11 +50,15 @@ class ItemController extends Controller
             ? $this->storePublicImage($request->file('image'), 'items')
             : null;
 
+        $isPackage = $request->boolean('is_package');
+
         Item::create([
             'category_id' => $validated['category_id'],
             'name' => $validated['name'],
             'slug' => $slug,
             'description' => $validated['description'],
+            'package_contents' => $isPackage ? ($validated['package_contents'] ?? null) : null,
+            'is_package' => $isPackage,
             'type' => $validated['type'],
             'total_stock' => $validated['total_stock'],
             'daily_rate' => $validated['daily_rate'],
@@ -78,6 +84,8 @@ class ItemController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255', Rule::unique('items', 'slug')->ignore($item->id)],
             'description' => ['required', 'string'],
+            'package_contents' => ['nullable', 'string', 'max:5000'],
+            'is_package' => ['nullable', 'boolean'],
             'type' => ['required', 'in:equipment,glamping'],
             'total_stock' => ['required', 'integer', 'min:0'],
             'daily_rate' => ['required', 'integer', 'min:0'],
@@ -95,11 +103,15 @@ class ItemController extends Controller
             $imagePath = $this->storePublicImage($request->file('image'), 'items', $item->image_path);
         }
 
+        $isPackage = $request->boolean('is_package');
+
         $item->update([
             'category_id' => $validated['category_id'],
             'name' => $validated['name'],
             'slug' => $slug,
             'description' => $validated['description'],
+            'package_contents' => $isPackage ? ($validated['package_contents'] ?? null) : null,
+            'is_package' => $isPackage,
             'type' => $validated['type'],
             'total_stock' => $validated['total_stock'],
             'daily_rate' => $validated['daily_rate'],

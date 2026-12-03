@@ -90,7 +90,10 @@
                         <div class="lg:w-96 space-y-3 bg-canvas-warm rounded-2xl border border-canvas-border p-4">
                             <form method="POST" action="{{ route('staff.cancellations.approve', $cancellation) }}" class="space-y-2.5">
                                 @csrf
-                                <p class="text-xs font-bold uppercase tracking-wider text-meadow-700">Setujui Pembatalan</p>
+                                <p class="text-xs font-bold uppercase tracking-wider text-meadow-700">Konfirmasi Pembatalan</p>
+                                <p class="text-[11px] text-ink-muted leading-relaxed">
+                                    Pembatalan dari penyewa langsung diproses &amp; dikonfirmasi agar status booking dan stok segera diperbarui.
+                                </p>
                                 <div>
                                     <label class="block text-[11px] font-semibold text-ink-muted mb-1">Nominal Refund (Rp)</label>
                                     <input
@@ -105,27 +108,12 @@
                                     <input
                                         type="text"
                                         name="admin_notes"
-                                        placeholder="Catatan persetujuan (opsional)..."
+                                        placeholder="Catatan konfirmasi (opsional)..."
                                         class="w-full rounded-xl border-canvas-border bg-white text-xs text-ink focus:border-meadow-500 focus:ring-meadow-500"
                                     >
                                 </div>
-                                <button type="submit" class="w-full py-2 rounded-full bg-meadow-500 text-white text-xs font-semibold hover:bg-meadow-600 transition shadow-sm shadow-meadow-500/20">
-                                    Setujui Pembatalan &amp; Batalkan Booking
-                                </button>
-                            </form>
-
-                            <form method="POST" action="{{ route('staff.cancellations.reject', $cancellation) }}" class="pt-3 border-t border-canvas-border space-y-2">
-                                @csrf
-                                <p class="text-xs font-bold uppercase tracking-wider text-red-700">Tolak Pengajuan</p>
-                                <input
-                                    type="text"
-                                    name="admin_notes"
-                                    required
-                                    placeholder="Wajib isi alasan penolakan..."
-                                    class="w-full rounded-xl border-canvas-border bg-white text-xs text-ink focus:border-red-600 focus:ring-red-600"
-                                >
-                                <button type="submit" class="w-full py-2 rounded-full border border-red-300 text-red-700 text-xs font-semibold hover:bg-red-50 transition">
-                                    Tolak Pembatalan
+                                <button type="submit" class="w-full py-2.5 rounded-full bg-meadow-500 text-white text-xs font-semibold hover:bg-meadow-600 transition shadow-sm shadow-meadow-500/20">
+                                    Konfirmasi Pembatalan &amp; Batalkan Booking
                                 </button>
                             </form>
                         </div>

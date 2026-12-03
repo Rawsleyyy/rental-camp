@@ -38,6 +38,38 @@ class Item extends Model
         return Attribute::get(fn (): ?string => $this->image_path);
     }
 
+    /**
+     * Structured list of included gear items for package items.
+     *
+     * @return array<int, string>
+     */
+    public function getPackageItemsListAttribute(): array
+    {
+        if (filled($this->package_contents)) {
+            $lines = preg_split('/\r\n|\r|\n/', (string) $this->package_contents) ?: [];
+
+            return collect($lines)
+                ->map(fn (string $line) => trim((string) preg_replace('/^[\s\-\*\x{2022}]+/u', '', $line)))
+                ->filter(fn (string $line) => $line !== '')
+                ->values()
+                ->all();
+        }
+
+        if ($this->is_package && filled($this->description) && str_contains((string) $this->description, ':')) {
+            $afterColon = trim((string) substr((string) $this->description, strpos((string) $this->description, ':') + 1));
+            $afterColon = rtrim($afterColon, '.');
+            $parts = preg_split('/\s*(?:,|(?:\bdan\b)|(?:\bplus\b))\s*/i', $afterColon) ?: [];
+
+            return collect($parts)
+                ->map(fn (string $part) => trim($part))
+                ->filter(fn (string $part) => $part !== '')
+                ->values()
+                ->all();
+        }
+
+        return [];
+    }
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);

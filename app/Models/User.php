@@ -74,4 +74,14 @@ class User extends Authenticatable
     {
         return $this->hasMany(ActivityLog::class);
     }
+
+    public function staffEvaluations(): HasMany
+    {
+        return $this->hasMany(StaffEvaluation::class, 'staff_id');
+    }
+
+    public function givenEvaluations(): HasMany
+    {
+        return $this->hasMany(StaffEvaluation::class, 'admin_id');
+    }
 }

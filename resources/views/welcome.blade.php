@@ -2,6 +2,19 @@
     @php
         $isNonRenter = Auth::check() && in_array(Auth::user()->role, ['admin', 'staff'], true);
         $previewGear = ($featuredEquipments ?? collect())->firstWhere('image_path', '!=', null) ?? ($featuredEquipments ?? collect())->first();
+        $packageModalPayloads = ($featuredPackages ?? collect())->mapWithKeys(function ($package) {
+            return [
+                $package->id => [
+                    'id' => $package->id,
+                    'name' => $package->name,
+                    'category' => $package->category?->name ?? 'Paket Sewa',
+                    'description' => $package->description,
+                    'daily_rate_formatted' => 'Rp ' . number_format($package->daily_rate, 0, ',', '.'),
+                    'stock' => (int) $package->total_stock,
+                    'items' => $package->package_items_list,
+                ],
+            ];
+        })->all();
     @endphp
 
     <!-- Hero Section (Daylight Atmospheric Panorama) -->
@@ -19,11 +32,11 @@
 
         <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="max-w-xl space-y-6">
-                <p class="text-xs font-semibold uppercase tracking-[0.22em] text-earth-600">
+                <p data-aos="fade-up" class="text-xs font-semibold uppercase tracking-[0.22em] text-earth-600">
                     Persewaan Alat Camping &amp; Outdoor
                 </p>
 
-                <h1 class="font-display text-5xl sm:text-6xl font-bold leading-[1.06] tracking-tight">
+                <h1 data-aos="fade-up" data-aos-delay="80" class="font-display text-5xl sm:text-6xl font-bold leading-[1.06] tracking-tight">
                     <span class="block text-ink">Lengkapi</span>
                     <span class="block text-ink">Petualangan</span>
                     <span class="inline-flex items-center gap-2.5 text-meadow-500">
@@ -34,12 +47,12 @@
                     </span>
                 </h1>
 
-                <p class="text-ink-muted text-sm sm:text-base leading-relaxed">
-                    Jelajahi katalog perlengkapan camping dan paket sewa lengkap secara bebas. Pilih alat favorit, cek ketersediaan stok per tanggal, dan ambil pesanan dengan Kartu Pengambilan QR Code.
+                <p data-aos="fade-up" data-aos-delay="140" class="text-ink-muted text-sm sm:text-base leading-relaxed">
+                    Jelajahi katalog perlengkapan camping dan paket sewa lengkap secara bebas. Pilih alat favorit, cek ketersediaan stok per tanggal, dan ambil serta kembalikan pesanan dengan Kartu Pengambilan dan Pengembalian QR Code.
                 </p>
 
-                <div class="flex flex-wrap items-center gap-4 pt-1">
-                    <a href="{{ route('katalog') }}" class="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-meadow-500 hover:bg-meadow-600 text-white text-sm font-semibold transition shadow-md shadow-meadow-500/25">
+                <div data-aos="fade-up" data-aos-delay="200" class="flex flex-wrap items-center gap-4 pt-1">
+                    <a href="{{ route('katalog') }}" class="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-meadow-500 hover:bg-meadow-600 text-white text-sm font-semibold transition duration-300 hover:-translate-y-0.5 shadow-md shadow-meadow-500/25">
                         <span>Eksplor Katalog</span>
                         <span aria-hidden="true">&rarr;</span>
                     </a>
@@ -54,7 +67,7 @@
                 </div>
 
                 <!-- Minimal Trust Pills -->
-                <div class="pt-3 flex flex-wrap items-center gap-2.5 text-xs font-medium text-ink">
+                <div data-aos="fade-up" data-aos-delay="260" class="pt-3 flex flex-wrap items-center gap-2.5 text-xs font-medium text-ink">
                     <span class="inline-flex items-center gap-2 bg-white/85 backdrop-blur-sm border border-canvas-border rounded-full px-3.5 py-1.5 shadow-sm">
                         <span class="w-2 h-2 rounded-full bg-meadow-500"></span>
                         Gear Terawat &amp; Steril
@@ -83,7 +96,7 @@
     <section class="bg-canvas-warm py-14 lg:py-20">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <!-- Left: Overlapping Dual Framed Cards -->
-            <div class="lg:col-span-6 relative pb-8 sm:pb-10">
+            <div data-aos="fade-right" class="lg:col-span-6 relative pb-8 sm:pb-10">
                 <div class="rounded-3xl border-4 border-white shadow-[0_18px_40px_-18px_rgba(43,43,43,0.22)] overflow-hidden aspect-[16/10] bg-skyblock-100">
                     <img
                         src="{{ asset('storage/hero/alpine-meadow.jpg') }}"
@@ -91,7 +104,7 @@
                         class="w-full h-full object-cover"
                     >
                 </div>
-                <div class="absolute bottom-0 right-3 sm:right-6 w-44 sm:w-52 rounded-2xl border-4 border-white shadow-[0_14px_30px_-12px_rgba(43,43,43,0.25)] bg-white p-3">
+                <div data-aos="zoom-in" data-aos-delay="150" class="absolute bottom-0 right-3 sm:right-6 w-44 sm:w-52 rounded-2xl border-4 border-white shadow-[0_14px_30px_-12px_rgba(43,43,43,0.25)] bg-white p-3">
                     @if ($previewGear && $previewGear->image_path)
                         <div class="aspect-[4/3] rounded-xl bg-canvas-warm overflow-hidden flex items-center justify-center p-2">
                             <img
@@ -112,7 +125,7 @@
             </div>
 
             <!-- Right: Story & Link -->
-            <div class="lg:col-span-6 relative">
+            <div data-aos="fade-left" class="lg:col-span-6 relative">
                 <!-- Subtle Pale Outdoor Compass Watermark -->
                 <svg class="hidden sm:block pointer-events-none absolute -top-6 right-0 w-36 h-36 text-earth-200/70" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <circle cx="32" cy="32" r="24" />
@@ -143,7 +156,7 @@
     <!-- Featured Equipments -->
     <section class="bg-white py-16 lg:py-20 border-t border-canvas-border/70">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+            <div data-aos="fade-up" class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-[0.2em] text-earth-600 mb-1.5">Alat Satuan Unggulan</p>
                     <h2 class="font-display text-3xl font-bold text-ink">Alat Camping Pilihan</h2>
@@ -155,7 +168,7 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                 @forelse ($featuredEquipments as $item)
-                    <div class="bg-white rounded-3xl p-4 border border-canvas-border shadow-[0_8px_24px_-12px_rgba(43,43,43,0.08)] hover:border-meadow-400 hover:shadow-md transition flex flex-col justify-between">
+                    <div data-aos="fade-up" data-aos-delay="{{ $loop->index * 80 }}" class="bg-white rounded-3xl p-4 border border-canvas-border shadow-[0_8px_24px_-12px_rgba(43,43,43,0.08)] hover:border-meadow-400 hover:shadow-lg hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between">
                         <div>
                             <div class="relative {{ $item->image_path ? 'bg-canvas-warm border border-canvas-border/60' : 'bg-canvas-warm' }} rounded-2xl aspect-square overflow-hidden">
                                 <span class="absolute top-3 left-3 z-10 px-3 py-1 rounded-full bg-white/95 text-meadow-700 text-[11px] font-semibold shadow-sm border border-meadow-200">
@@ -207,9 +220,22 @@
 
     <!-- Rental Packages -->
     @if ($featuredPackages->isNotEmpty())
-        <section class="bg-earth-100/40 py-16 border-t border-canvas-border">
+        <section
+            x-data="{
+                packageModalOpen: false,
+                selectedPackage: null,
+                packages: @js($packageModalPayloads),
+                openPackage(id) {
+                    if (this.packages[id]) {
+                        this.selectedPackage = this.packages[id];
+                        this.packageModalOpen = true;
+                    }
+                }
+            }"
+            class="bg-earth-100/40 py-16 border-t border-canvas-border"
+        >
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+                <div data-aos="fade-up" class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-[0.2em] text-earth-600 mb-1.5">Paket Hemat</p>
                         <h2 class="font-display text-3xl font-bold text-ink">Paket Sewa Camping</h2>
@@ -219,23 +245,59 @@
                     </a>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                     @foreach ($featuredPackages as $package)
-                        <div class="bg-white rounded-3xl p-5 border border-earth-200/80 shadow-sm hover:border-meadow-400 hover:shadow-md transition flex flex-col justify-between relative overflow-hidden">
+                        @php $packageItems = $package->package_items_list; @endphp
+                        <div data-aos="zoom-in-up" data-aos-delay="{{ $loop->index * 90 }}" class="bg-white rounded-3xl p-6 border border-earth-200/80 shadow-sm hover:border-meadow-400 hover:shadow-lg hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between relative overflow-hidden">
                             <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-meadow-500 via-earth-500 to-skyblock-300"></div>
-                            <div class="pt-1">
-                                <div class="flex items-center justify-between mb-3">
-                                    <span class="px-3 py-1 rounded-full bg-meadow-100 text-meadow-700 text-[11px] font-bold">Paket Sewa</span>
+                            <div class="pt-1 space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="px-3 py-1 rounded-full bg-meadow-100 text-meadow-700 text-[11px] font-bold">
+                                        Paket Sewa{{ count($packageItems) > 0 ? ' • ' . count($packageItems) . ' Item' : '' }}
+                                    </span>
                                     <span class="text-xs font-medium text-ink-muted">Stok {{ $package->total_stock }}</span>
                                 </div>
-                                <h3 class="text-base font-bold text-ink">{{ $package->name }}</h3>
-                                <p class="mt-2 text-xs text-ink-muted leading-relaxed line-clamp-3">{{ $package->description }}</p>
+
+                                <div>
+                                    <h3 class="text-lg font-bold text-ink">{{ $package->name }}</h3>
+                                    <p class="mt-1.5 text-xs text-ink-muted leading-relaxed">{{ $package->description }}</p>
+                                </div>
+
+                                @if (count($packageItems) > 0)
+                                    <div class="rounded-2xl bg-canvas-warm border border-canvas-border/70 p-3.5 space-y-1.5">
+                                        <p class="text-[10px] font-bold uppercase tracking-widest text-earth-600">Perlengkapan Termasuk</p>
+                                        <ul class="space-y-1">
+                                            @foreach (array_slice($packageItems, 0, 5) as $pkgItem)
+                                                <li class="flex items-start gap-2 text-xs text-ink">
+                                                    <span class="mt-0.5 text-meadow-600 font-bold shrink-0">&#10003;</span>
+                                                    <span>{{ $pkgItem }}</span>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                        @if (count($packageItems) > 5)
+                                            <p class="text-[11px] font-semibold text-meadow-700 pt-0.5">
+                                                + {{ count($packageItems) - 5 }} perlengkapan lainnya
+                                            </p>
+                                        @endif
+                                    </div>
+                                @endif
                             </div>
-                            <div class="pt-5 mt-4 border-t border-canvas-border/70">
-                                <p class="text-base font-bold text-meadow-700 mb-3">
-                                    Rp {{ number_format($package->daily_rate, 0, ',', '.') }}
-                                    <span class="text-xs font-normal text-ink-muted">/ hari</span>
-                                </p>
+
+                            <div class="pt-5 mt-4 border-t border-canvas-border/70 space-y-2.5">
+                                <div class="flex items-baseline justify-between">
+                                    <p class="text-lg font-bold text-meadow-700">
+                                        Rp {{ number_format($package->daily_rate, 0, ',', '.') }}
+                                        <span class="text-xs font-normal text-ink-muted">/ hari</span>
+                                    </p>
+                                    <button
+                                        type="button"
+                                        @click="openPackage({{ $package->id }})"
+                                        class="text-xs font-semibold text-earth-700 hover:text-meadow-700 underline"
+                                    >
+                                        Detail Isi Paket
+                                    </button>
+                                </div>
+
                                 @if ($isNonRenter)
                                     <button type="button" disabled class="w-full py-2.5 px-4 rounded-full bg-canvas-warm text-ink-muted text-xs font-semibold border border-canvas-border cursor-not-allowed">
                                         Khusus Penyewa (Role User)
@@ -259,37 +321,103 @@
                     @endforeach
                 </div>
             </div>
+
+            <!-- Package Contents Detail Modal -->
+            <div
+                x-show="packageModalOpen"
+                x-transition.opacity
+                x-cloak
+                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/50 backdrop-blur-sm overflow-y-auto"
+            >
+                <div @click.away="packageModalOpen = false" class="bg-white rounded-3xl border border-canvas-border shadow-2xl max-w-lg w-full p-6 sm:p-8 my-8">
+                    <template x-if="selectedPackage">
+                        <div>
+                            <div class="flex items-start justify-between gap-4 pb-4 border-b border-canvas-border/70">
+                                <div>
+                                    <span class="inline-flex px-3 py-1 rounded-full bg-meadow-100 text-meadow-700 text-[11px] font-bold mb-2" x-text="selectedPackage.category"></span>
+                                    <h3 class="font-display text-2xl font-bold text-ink" x-text="selectedPackage.name"></h3>
+                                </div>
+                                <button type="button" @click="packageModalOpen = false" class="text-ink-muted hover:text-ink text-2xl leading-none">&times;</button>
+                            </div>
+
+                            <p class="mt-4 text-xs sm:text-sm text-ink-muted leading-relaxed" x-text="selectedPackage.description"></p>
+
+                            <div class="mt-5 rounded-2xl bg-canvas-warm border border-canvas-border p-4">
+                                <p class="text-[11px] font-bold uppercase tracking-widest text-earth-600 mb-3">
+                                    Rincian Lengkap Perlengkapan dalam Paket
+                                </p>
+                                <template x-if="selectedPackage.items && selectedPackage.items.length > 0">
+                                    <ul class="space-y-2">
+                                        <template x-for="(pkgLine, idx) in selectedPackage.items" :key="idx">
+                                            <li class="flex items-start gap-2.5 text-xs sm:text-sm text-ink">
+                                                <span class="w-5 h-5 rounded-full bg-meadow-500 text-white flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">&#10003;</span>
+                                                <span x-text="pkgLine"></span>
+                                            </li>
+                                        </template>
+                                    </ul>
+                                </template>
+                                <template x-if="!selectedPackage.items || selectedPackage.items.length === 0">
+                                    <p class="text-xs text-ink-muted">Semua kelengkapan paket sudah disiapkan oleh tim basecamp Pack &amp; Pitch.</p>
+                                </template>
+                            </div>
+
+                            <div class="mt-6 pt-4 border-t border-canvas-border/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div>
+                                    <p class="text-xs text-ink-muted">Tarif Sewa Paket</p>
+                                    <p class="font-display text-2xl font-bold text-meadow-700">
+                                        <span x-text="selectedPackage.daily_rate_formatted"></span>
+                                        <span class="text-xs font-sans font-normal text-ink-muted">/ hari &middot; Stok <span x-text="selectedPackage.stock"></span></span>
+                                    </p>
+                                </div>
+
+                                @if (! $isNonRenter)
+                                    <template x-if="selectedPackage.stock > 0">
+                                        <form action="{{ route('cart.store') }}" method="POST">
+                                            @csrf
+                                            <input type="hidden" name="item_id" :value="selectedPackage.id">
+                                            <input type="hidden" name="quantity" value="1">
+                                            <button type="submit" class="px-6 py-2.5 rounded-full bg-meadow-500 text-white text-xs font-semibold hover:bg-meadow-600 transition shadow-sm shadow-meadow-500/20">
+                                                + Masukkan ke Keranjang
+                                            </button>
+                                        </form>
+                                    </template>
+                                @endif
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
         </section>
     @endif
 
     <!-- Step-by-step Reservation Guide -->
     <section class="bg-white py-16 lg:py-20 border-t border-canvas-border/70">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="text-center max-w-2xl mx-auto mb-12">
+            <div data-aos="fade-up" class="text-center max-w-2xl mx-auto mb-12">
                 <p class="text-xs font-semibold uppercase tracking-[0.2em] text-earth-600 mb-2">Cara Reservasi</p>
                 <h2 class="font-display text-3xl font-bold text-ink">4 Langkah Mudah Sewa Alat di Pack &amp; Pitch</h2>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                <div class="rounded-3xl border border-canvas-border p-6 bg-canvas-warm/70 shadow-sm">
+                <div data-aos="fade-up" data-aos-delay="50" class="rounded-3xl border border-canvas-border p-6 bg-canvas-warm/70 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300">
                     <span class="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-meadow-500 text-white font-display text-lg font-bold shadow-sm">1</span>
                     <h3 class="mt-4 text-base font-bold text-ink">Pilih Alat / Paket</h3>
                     <p class="mt-2 text-xs text-ink-muted leading-relaxed">Telusuri katalog alat camping atau paket sewa, lalu tambahkan ke keranjang sesuai kebutuhan.</p>
                 </div>
-                <div class="rounded-3xl border border-canvas-border p-6 bg-canvas-warm/70 shadow-sm">
+                <div data-aos="fade-up" data-aos-delay="120" class="rounded-3xl border border-canvas-border p-6 bg-canvas-warm/70 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300">
                     <span class="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-earth-500 text-white font-display text-lg font-bold shadow-sm">2</span>
                     <h3 class="mt-4 text-base font-bold text-ink">Tentukan Tanggal</h3>
                     <p class="mt-2 text-xs text-ink-muted leading-relaxed">Pilih tanggal mulai dan selesai di halaman checkout. Sistem otomatis mengecek stok tersedia.</p>
                 </div>
-                <div class="rounded-3xl border border-canvas-border p-6 bg-canvas-warm/70 shadow-sm">
+                <div data-aos="fade-up" data-aos-delay="190" class="rounded-3xl border border-canvas-border p-6 bg-canvas-warm/70 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300">
                     <span class="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-skyblock-500 text-white font-display text-lg font-bold shadow-sm">3</span>
                     <h3 class="mt-4 text-base font-bold text-ink">ACC Staff &amp; Bayar</h3>
-                    <p class="mt-2 text-xs text-ink-muted leading-relaxed">Setelah Staff menyetujui booking, selesaikan pembayaran lewat Transfer Bank atau QRIS di halaman Profil.</p>
+                    <p class="mt-2 text-xs text-ink-muted leading-relaxed">Setelah Staff menyetujui booking, selesaikan pembayaran dalam 10&ndash;20 menit lewat Transfer Bank atau QRIS.</p>
                 </div>
-                <div class="rounded-3xl border border-canvas-border p-6 bg-canvas-warm/70 shadow-sm">
+                <div data-aos="fade-up" data-aos-delay="260" class="rounded-3xl border border-canvas-border p-6 bg-canvas-warm/70 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300">
                     <span class="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-meadow-600 text-white font-display text-lg font-bold shadow-sm">4</span>
-                    <h3 class="mt-4 text-base font-bold text-ink">Ambil dengan QR Code</h3>
-                    <p class="mt-2 text-xs text-ink-muted leading-relaxed">Tunjukkan Kartu Pengambilan &amp; QR Code dari halaman Cek Booking saat mengambil alat di basecamp.</p>
+                    <h3 class="mt-4 text-base font-bold text-ink">Ambil &amp; Kembali via QR</h3>
+                    <p class="mt-2 text-xs text-ink-muted leading-relaxed">Tunjukkan Kartu Pengambilan dan Pengembalian Alat Camping beserta QR Code saat mengambil maupun mengembalikan alat di basecamp.</p>
                 </div>
             </div>
         </div>
@@ -304,7 +432,7 @@
             class="pointer-events-none absolute right-0 inset-y-0 w-full sm:w-2/3 h-full object-cover opacity-20"
         >
         <div class="pointer-events-none absolute inset-0 bg-gradient-to-r from-canvas-warm via-canvas-warm/90 to-transparent"></div>
-        <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div data-aos="fade-up" class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div class="max-w-lg flex items-start gap-3">
                 <span class="font-display text-5xl leading-none text-meadow-500 select-none">&ldquo;</span>
                 <p class="font-display text-2xl sm:text-3xl font-bold text-ink leading-snug pt-1">
@@ -320,7 +448,7 @@
     <!-- Latest Articles -->
     <section class="bg-canvas-warm py-16 lg:py-20 border-t border-canvas-border">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+            <div data-aos="fade-up" class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-[0.2em] text-earth-600 mb-1.5">Jurnal Pendaki</p>
                     <h2 class="font-display text-3xl font-bold text-ink">Artikel &amp; Panduan Terbaru</h2>
@@ -332,7 +460,7 @@
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                 @forelse ($latestArticles as $article)
-                    <article class="bg-white rounded-3xl overflow-hidden border border-canvas-border shadow-sm hover:border-meadow-400 hover:shadow-md transition flex flex-col justify-between">
+                    <article data-aos="fade-up" data-aos-delay="{{ $loop->index * 90 }}" class="bg-white rounded-3xl overflow-hidden border border-canvas-border shadow-sm hover:border-meadow-400 hover:shadow-lg hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between">
                         <div>
                             <div class="aspect-[16/10] bg-canvas-warm overflow-hidden">
                                 <img

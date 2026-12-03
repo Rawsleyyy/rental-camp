@@ -19,6 +19,7 @@ class Booking extends Model
         return [
             'start_date' => 'date',
             'end_date' => 'date',
+            'payment_deadline_at' => 'datetime',
             'paid_at' => 'datetime',
             'picked_up_at' => 'datetime',
             'returned_at' => 'datetime',
@@ -31,6 +32,28 @@ class Booking extends Model
             'late_fee' => 'decimal:2',
             'damage_fee' => 'decimal:2',
         ];
+    }
+
+    public function isPaymentExpired(): bool
+    {
+        if ($this->status !== 'approved') {
+            return false;
+        }
+
+        if (! $this->payment_deadline_at) {
+            return false;
+        }
+
+        return now()->greaterThanOrEqualTo($this->payment_deadline_at);
+    }
+
+    public function getPaymentRemainingSecondsAttribute(): int
+    {
+        if ($this->status !== 'approved' || ! $this->payment_deadline_at) {
+            return 0;
+        }
+
+        return max(0, (int) now()->diffInSeconds($this->payment_deadline_at, false));
     }
 
     public function getPayableTotalAttribute(): int

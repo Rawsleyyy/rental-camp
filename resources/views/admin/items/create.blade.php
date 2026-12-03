@@ -9,7 +9,7 @@
 
     <x-admin-flash />
 
-    <div data-aos="fade-up" data-aos-delay="100" class="max-w-3xl bg-white rounded-3xl border border-canvas-border shadow-sm hover:shadow-md transition-shadow duration-300 p-8">
+    <div data-aos="fade-up" data-aos-delay="100" x-data="{ isPackage: {{ old('is_package') ? 'true' : 'false' }} }" class="max-w-3xl bg-white rounded-3xl border border-canvas-border shadow-sm hover:shadow-md transition-shadow duration-300 p-8">
         <form action="{{ route('admin.items.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
             @csrf
 
@@ -97,6 +97,11 @@
                 </div>
             </div>
 
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" name="is_package" value="1" x-model="isPackage" class="rounded border-canvas-border text-meadow-500 focus:ring-meadow-500">
+                <span class="text-sm font-medium text-ink">Tandai sebagai Paket Sewa (bukan satuan)</span>
+            </label>
+
             <div>
                 <label for="description" class="block text-xs font-semibold uppercase tracking-wider text-ink-muted mb-2">
                     Description <span class="text-red-500">*</span>
@@ -105,6 +110,18 @@
                           placeholder="Describe specifications, capacity, and included accessories..."
                           class="w-full rounded-xl border-canvas-border bg-canvas-warm/60 text-ink focus:bg-white focus:border-meadow-500 focus:ring-meadow-500 text-sm py-3 px-4">{{ old('description') }}</textarea>
                 @error('description')
+                    <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div x-show="isPackage" x-cloak>
+                <label for="package_contents" class="block text-xs font-semibold uppercase tracking-wider text-ink-muted mb-2">
+                    Rincian Isi Paket <span class="text-ink-muted/70 font-normal normal-case">(tulis 1 barang per baris beserta jumlahnya)</span>
+                </label>
+                <textarea id="package_contents" name="package_contents" rows="5"
+                          placeholder="1x Tenda Ultralight 2P&#10;1x Carrier 60L&#10;1x Sleeping Bag Polar&#10;1x Matras Foil"
+                          class="w-full rounded-xl border-canvas-border bg-canvas-warm/60 text-ink focus:bg-white focus:border-meadow-500 focus:ring-meadow-500 text-sm py-3 px-4">{{ old('package_contents') }}</textarea>
+                @error('package_contents')
                     <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
                 @enderror
             </div>

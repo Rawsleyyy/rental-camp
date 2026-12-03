@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Staff;
 use App\Http\Controllers\Controller;
 use App\Models\Cancellation;
 use App\Services\ActivityLogger;
+use App\Services\BookingExpirationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,8 @@ class StaffCancellationController extends Controller
      */
     public function index(): View
     {
+        BookingExpirationService::cancelExpired();
+
         $cancellations = Cancellation::with(['booking.user', 'booking.bookingItems.item', 'user'])
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
             ->orderByDesc('created_at')
@@ -27,7 +30,7 @@ class StaffCancellationController extends Controller
     }
 
     /**
-     * Approve a pending cancellation request and cancel its booking.
+     * Confirm and process a pending cancellation request (no rejection allowed to avoid looping).
      */
     public function approve(Request $request, Cancellation $cancellation): RedirectResponse
     {
@@ -47,12 +50,13 @@ class StaffCancellationController extends Controller
             $cancellation->update([
                 'status' => 'approved',
                 'refund_amount' => $refundAmount,
-                'admin_notes' => $validated['admin_notes'] ?? 'Pembatalan disetujui oleh Staff.',
+                'admin_notes' => $validated['admin_notes'] ?: 'Pembatalan dikonfirmasi oleh Staff.',
             ]);
 
             if ($booking) {
                 $booking->update([
                     'status' => 'cancelled',
+                    'payment_deadline_at' => null,
                 ]);
             }
         });
@@ -60,38 +64,9 @@ class StaffCancellationController extends Controller
         $code = $booking?->booking_code ?? "#{$cancellation->booking_id}";
         ActivityLogger::log(
             'APPROVE_CANCELLATION',
-            "Menyetujui pembatalan booking {$code} dengan refund Rp " . number_format($refundAmount, 0, ',', '.') . "."
+            "Mengonfirmasi pembatalan booking {$code} dengan refund Rp " . number_format($refundAmount, 0, ',', '.') . '.'
         );
 
-        return back()->with('success', "Pembatalan booking {$code} telah disetujui.");
-    }
-
-    /**
-     * Reject a pending cancellation request.
-     */
-    public function reject(Request $request, Cancellation $cancellation): RedirectResponse
-    {
-        if ($cancellation->status !== 'pending') {
-            return back()->with('error', 'Pengajuan pembatalan ini sudah diproses sebelumnya.');
-        }
-
-        $validated = $request->validate([
-            'admin_notes' => ['required', 'string', 'min:5', 'max:1000'],
-        ], [
-            'admin_notes.required' => 'Catatan alasan penolakan pembatalan wajib diisi.',
-        ]);
-
-        $cancellation->update([
-            'status' => 'rejected',
-            'admin_notes' => $validated['admin_notes'],
-        ]);
-
-        $code = $cancellation->booking?->booking_code ?? "#{$cancellation->booking_id}";
-        ActivityLogger::log(
-            'REJECT_CANCELLATION',
-            "Menolak pengajuan pembatalan booking {$code}. Catatan: {$validated['admin_notes']}"
-        );
-
-        return back()->with('success', "Pengajuan pembatalan booking {$code} ditolak.");
+        return back()->with('success', "Pembatalan booking {$code} telah dikonfirmasi.");
     }
 }

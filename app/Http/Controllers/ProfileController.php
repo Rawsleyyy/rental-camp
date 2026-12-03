@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\Cancellation;
+use App\Services\BookingExpirationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,10 +18,12 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): View
     {
+        BookingExpirationService::cancelExpired();
+
         $user = $request->user();
 
         $bookings = $user->bookings()
-            ->with(['bookingItems.item', 'cancellations', 'damageReports'])
+            ->with(['bookingItems.item', 'cancellations', 'damageReports.item'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->get();
@@ -36,11 +39,11 @@ class ProfileController extends Controller
             ->get();
 
         $cancellableBookings = $bookings->filter(function ($booking) {
-            if (! in_array($booking->status, ['pending', 'approved', 'waiting_verification', 'confirmed'], true)) {
+            if (! in_array($booking->status, ['pending', 'approved'], true)) {
                 return false;
             }
 
-            return ! $booking->cancellations->whereIn('status', ['pending', 'approved'])->isNotEmpty();
+            return $booking->cancellations->isEmpty();
         });
 
         $requestedTab = $request->query('tab') ?: session('active_tab');

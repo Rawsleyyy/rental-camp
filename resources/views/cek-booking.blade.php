@@ -1,11 +1,11 @@
-<x-public-layout title="Cek Booking & Kartu Pengambilan — Pack & Pitch">
+<x-public-layout title="Cek Booking & Kartu Pengambilan dan Pengembalian — Pack & Pitch">
     <section class="relative overflow-hidden bg-gradient-to-br from-skyblock-100/80 via-white to-earth-100/65 border-b border-canvas-border text-ink py-14">
         <div class="absolute top-0 inset-x-0 h-1 palette-strip"></div>
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
             <p class="inline-flex px-3.5 py-1 rounded-full bg-meadow-100 text-meadow-700 text-xs font-semibold uppercase tracking-[0.22em] mb-3">Verifikasi Reservasi</p>
-            <h1 class="font-display text-3xl sm:text-4xl font-bold text-ink">Cek Booking &amp; Kartu Pengambilan Alat</h1>
+            <h1 class="font-display text-3xl sm:text-4xl font-bold text-ink">Cek Booking &amp; Kartu Pengambilan dan Pengembalian</h1>
             <p class="text-ink-muted text-sm max-w-2xl mx-auto mt-3">
-                Masukkan Kode Booking beserta Email atau Nomor Telepon yang digunakan saat checkout untuk melihat status terkini atau mencetak Kartu Pengambilan QR Code.
+                Masukkan Kode Booking beserta Email atau Nomor Telepon yang digunakan saat checkout untuk melihat status terkini atau mencetak Kartu Pengambilan dan Pengembalian Alat Camping.
             </p>
         </div>
     </section>
@@ -76,7 +76,7 @@
                         'approved' => ['label' => 'Disetujui — Menunggu Pembayaran', 'class' => 'bg-skyblock-50 text-skyblock-700 border-skyblock-200'],
                         'waiting_verification' => ['label' => 'Menunggu Verifikasi Pembayaran', 'class' => 'bg-purple-50 text-purple-800 border-purple-200'],
                         'confirmed' => ['label' => 'Terkonfirmasi — Siap Diambil', 'class' => 'bg-meadow-50 text-meadow-800 border-meadow-200'],
-                        'ongoing' => ['label' => 'Sedang Berjalan', 'class' => 'bg-skyblock-100 text-skyblock-700 border-skyblock-200'],
+                        'ongoing' => ['label' => 'Sedang Berjalan (Siap Kembali)', 'class' => 'bg-skyblock-100 text-skyblock-700 border-skyblock-200'],
                         'returned' => ['label' => 'Sudah Dikembalikan', 'class' => 'bg-canvas-warm text-ink border-canvas-border'],
                         'rejected' => ['label' => 'Ditolak', 'class' => 'bg-red-50 text-red-800 border-red-200'],
                         'cancelled' => ['label' => 'Dibatalkan', 'class' => 'bg-red-50 text-red-800 border-red-200'],
@@ -100,17 +100,25 @@
                         <div class="mt-5 text-sm text-ink-muted space-y-2">
                             <p><strong class="text-ink">Penyewa:</strong> {{ $booking->contact_name ?? $booking->user?->name }}</p>
                             <p><strong class="text-ink">Tanggal Sewa:</strong> {{ $booking->start_date?->format('d M Y') }} &ndash; {{ $booking->end_date?->format('d M Y') }} ({{ $booking->total_days }} hari)</p>
-                            @if ($booking->status === 'waiting_verification')
+                            @if ($booking->status === 'approved' && $booking->payment_deadline_at)
+                                <div class="mt-3 rounded-2xl border border-skyblock-200 bg-skyblock-50 px-4 py-3 text-xs font-medium text-skyblock-900">
+                                    Batas waktu pembayaran: <strong class="font-mono">{{ $booking->payment_deadline_at->format('d M Y H:i') }}</strong>. Segera lakukan pembayaran di halaman Profil agar booking tidak dibatalkan otomatis.
+                                </div>
+                            @elseif ($booking->status === 'waiting_verification')
                                 <div class="mt-3 rounded-2xl border border-purple-200 bg-purple-50 px-4 py-3 text-xs font-medium text-purple-900">
-                                    Bukti pembayaran sedang diverifikasi oleh Staff. Kartu Pengambilan Alat &amp; QR Code akan muncul otomatis setelah pembayaran dinyatakan valid.
+                                    Bukti pembayaran sedang diverifikasi oleh Staff. Kartu Pengambilan dan Pengembalian Alat Camping &amp; QR Code akan muncul otomatis setelah pembayaran dinyatakan valid.
                                 </div>
                             @elseif ($booking->status === 'rejected' && $booking->rejection_reason)
                                 <div class="mt-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-900">
                                     Alasan Penolakan: {{ $booking->rejection_reason }}
                                 </div>
+                            @elseif ($booking->status === 'cancelled' && $booking->rejection_reason)
+                                <div class="mt-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-900">
+                                    Keterangan Pembatalan: {{ $booking->rejection_reason }}
+                                </div>
                             @else
                                 <p class="pt-2 text-xs text-ink-muted">
-                                    Kartu Pengambilan Alat &amp; QR Code hanya tersedia jika status booking sudah <strong class="text-ink">Confirmed</strong> (disetujui Staff dan pembayaran telah terverifikasi).
+                                    Kartu Pengambilan dan Pengembalian Alat Camping &amp; QR Code hanya tersedia jika status booking sudah <strong class="text-ink">Confirmed</strong> atau <strong class="text-ink">Sedang Berjalan</strong>.
                                 </p>
                             @endif
                         </div>
@@ -124,12 +132,12 @@
                         @endif
                     </div>
                 @else
-                    <!-- Pickup Card with SVG QR Code & Handover Checklist -->
+                    <!-- Pickup & Return Card with SVG QR Code & Handover Checklist -->
                     <div class="bg-white rounded-3xl border-2 border-meadow-500 shadow-xl overflow-hidden">
                         <div class="bg-gradient-to-r from-meadow-600 to-meadow-500 text-white px-6 sm:px-8 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                             <div>
-                                <p class="text-[11px] uppercase tracking-[0.25em] text-earth-100 font-semibold">Pack &amp; Pitch Pickup Pass</p>
-                                <h2 class="font-display text-2xl font-bold mt-1">Kartu Pengambilan Alat Camping</h2>
+                                <p class="text-[11px] uppercase tracking-[0.25em] text-earth-100 font-semibold">Pack &amp; Pitch Pickup &amp; Return Pass</p>
+                                <h2 class="font-display text-2xl font-bold mt-1">Kartu Pengambilan dan Pengembalian Alat Camping</h2>
                                 <p class="text-xs font-mono text-meadow-50 mt-1">{{ $booking->booking_code }}</p>
                             </div>
                             <span class="inline-flex self-start sm:self-auto px-4 py-1.5 rounded-full bg-white text-meadow-700 text-xs font-bold uppercase tracking-wider shadow-sm">
@@ -163,7 +171,7 @@
                                 <div>
                                     <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                                         <h3 class="text-xs font-bold uppercase tracking-widest text-ink-muted">
-                                            Checklist Serah Terima Alat (Verifikasi Basecamp)
+                                            Checklist Serah Terima &amp; Pengembalian Alat
                                         </h3>
                                         @if ($booking->status === 'ongoing' && $booking->picked_up_at)
                                             <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-meadow-50 border border-meadow-200 text-[11px] font-semibold text-meadow-800">
@@ -218,14 +226,14 @@
                                 </div>
                                 <p class="mt-3 text-xs font-mono font-bold text-ink">{{ $booking->booking_code }}</p>
                                 <p class="mt-1 text-[11px] text-ink-muted leading-relaxed">
-                                    Tunjukkan QR Code ini dan KTP asli kepada petugas Pack &amp; Pitch saat pengambilan alat.
+                                    Tunjukkan QR Code ini dan KTP asli kepada petugas Pack &amp; Pitch saat pengambilan maupun pengembalian alat.
                                 </p>
                                 <button
                                     type="button"
                                     onclick="window.print()"
                                     class="mt-4 w-full py-2 px-4 rounded-full border border-meadow-500/60 text-xs font-semibold text-meadow-700 hover:bg-meadow-500 hover:text-white transition print:hidden"
                                 >
-                                    Cetak Kartu Pengambilan
+                                    Cetak Kartu Ambil &amp; Kembali
                                 </button>
                             </div>
                         </div>

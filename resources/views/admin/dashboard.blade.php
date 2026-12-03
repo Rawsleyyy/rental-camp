@@ -89,12 +89,17 @@
             <div>
                 <h2 class="font-display text-xl text-ink">Inventaris Alat Camping Terbaru</h2>
                 <p class="text-xs text-ink-muted mt-0.5">
-                    {{ $categoryCount }} kategori &middot; {{ $itemCount }} alat &middot; {{ $articleCount }} artikel &middot; {{ $userCount }} akun terdaftar
+                    {{ $itemCount }} alat &middot; {{ $articleCount }} artikel &middot; {{ $staffCount }} staff &middot; {{ $userCount }} akun terdaftar
                 </p>
             </div>
-            <a href="{{ route('admin.items.index') }}" class="inline-flex items-center justify-center self-start sm:self-auto rounded-full bg-meadow-500 text-white px-5 py-2 text-xs font-semibold hover:bg-meadow-600 transition shadow-sm shadow-meadow-500/20">
-                Lihat Semua Master Alat
-            </a>
+            <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                <a href="{{ route('admin.staff-evaluations.index') }}" class="inline-flex items-center justify-center rounded-full border border-earth-300 bg-earth-50 text-earth-800 px-4 py-2 text-xs font-semibold hover:bg-earth-100 transition">
+                    Penilaian Staff ({{ $evaluationCount }})
+                </a>
+                <a href="{{ route('admin.items.index') }}" class="inline-flex items-center justify-center rounded-full bg-meadow-500 text-white px-5 py-2 text-xs font-semibold hover:bg-meadow-600 transition shadow-sm shadow-meadow-500/20">
+                    Lihat Semua Master Alat
+                </a>
+            </div>
         </div>
 
         <div class="overflow-x-auto">

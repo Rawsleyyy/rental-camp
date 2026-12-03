@@ -143,6 +143,13 @@
                                     <p class="text-xs text-ink-muted">
                                         {{ $cart->quantity }} unit &times; Rp {{ number_format($cart->item?->daily_rate ?? 0, 0, ',', '.') }}/hari
                                     </p>
+                                    @if ($cart->item?->is_package && count($cart->item->package_items_list) > 0)
+                                        <ul class="mt-1.5 space-y-0.5 text-[11px] text-ink-muted">
+                                            @foreach ($cart->item->package_items_list as $pkgLine)
+                                                <li>&bull; {{ $pkgLine }}</li>
+                                            @endforeach
+                                        </ul>
+                                    @endif
                                     <p
                                         id="item-stock-{{ $cart->item_id }}"
                                         class="mt-1 inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-canvas-warm text-ink-muted"
