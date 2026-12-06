@@ -174,7 +174,7 @@ class StaffBookingController extends Controller
     }
 
     /**
-     * Manually cancel an approved booking that has not been paid yet.
+     * Manually cancel an approved booking ONLY after its payment deadline has elapsed (prevents staff human error).
      */
     public function cancelUnpaid(Request $request, Booking $booking): RedirectResponse
     {
@@ -182,9 +182,18 @@ class StaffBookingController extends Controller
             return back()->with('error', 'Hanya booking berstatus Menunggu Pembayaran (Belum Bayar) yang dapat dibatalkan melalui aksi ini.');
         }
 
+        $stillWithinWindow = $booking->payment_deadline_at
+            ? ! $booking->isPaymentExpired()
+            : ($booking->updated_at && $booking->updated_at->greaterThan(now()->subMinutes(BookingExpirationService::DEFAULT_PAYMENT_MINUTES))
+                && (! $booking->end_date || ! $booking->end_date->copy()->startOfDay()->lt(today())));
+
+        if ($stillWithinWindow) {
+            return back()->with('error', 'Transaksi belum dapat dibatalkan oleh Staff selama batas waktu pembayaran penyewa masih berlangsung. Tunggu hingga penyewa membayar atau melewati batas waktu.');
+        }
+
         $reason = trim((string) $request->input('reason', ''));
         if ($reason === '') {
-            $reason = 'Dibatalkan oleh Staff karena melewati batas waktu atau belum melakukan pembayaran.';
+            $reason = 'Dibatalkan oleh Staff karena melewati batas waktu pembayaran.';
         }
 
         $booking->update([
@@ -195,7 +204,7 @@ class StaffBookingController extends Controller
 
         ActivityLogger::log(
             'CANCEL_UNPAID_BOOKING',
-            "Membatalkan transaksi belum bayar {$booking->booking_code}. Alasan: {$reason}"
+            "Membatalkan transaksi belum bayar kedaluwarsa {$booking->booking_code}. Alasan: {$reason}"
         );
 
         return back()->with('success', "Transaksi {$booking->booking_code} berhasil dibatalkan dan stok alat kembali tersedia.");

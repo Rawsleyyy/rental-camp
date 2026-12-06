@@ -102,7 +102,7 @@ class RevisionWorkflowTest extends TestCase
         $legacyStuck->refresh();
         $this->assertSame('cancelled', $legacyStuck->status);
 
-        // 3. Staff can manually cancel an active unpaid approved booking
+        // 3. Staff CANNOT cancel an active unpaid approved booking while user payment window is still running
         $activeUnpaid = Booking::create([
             'user_id' => $user->id,
             'booking_code' => 'RWL-UNPAID-ACTIVE',
@@ -116,8 +116,26 @@ class RevisionWorkflowTest extends TestCase
         ]);
 
         $this->actingAs($staff)
+            ->get(route('staff.bookings.index', ['status' => 'approved']))
+            ->assertOk()
+            ->assertSee('RWL-UNPAID-ACTIVE')
+            ->assertDontSee('>Batalkan<', false);
+
+        $this->actingAs($staff)
             ->post(route('staff.bookings.cancel-unpaid', $activeUnpaid), [
-                'reason' => 'Dibatalkan manual karena penyewa tidak konfirmasi.',
+                'reason' => 'Coba batal sebelum tenggat habis.',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $activeUnpaid->refresh();
+        $this->assertSame('approved', $activeUnpaid->status);
+
+        // Once expired, Staff fallback cancel-unpaid (or auto-expiration) is allowed
+        $activeUnpaid->update(['payment_deadline_at' => now()->subMinute()]);
+        $this->actingAs($staff)
+            ->post(route('staff.bookings.cancel-unpaid', $activeUnpaid), [
+                'reason' => 'Penyewa melewati batas waktu pembayaran.',
             ])
             ->assertRedirect();
 
@@ -376,11 +394,14 @@ class RevisionWorkflowTest extends TestCase
             ->assertSee('1x Tenda Tunnel Pro 4P')
             ->assertSee('Lihat Detail Isi Paket');
 
-        // Login page (as guest) uses full-bleed backdrop without the old cut-off h-72 class
+        // Login page (as guest) uses full-bleed backdrop without the old cut-off h-72 class, has show password toggle, and no demo autofill
         \Illuminate\Support\Facades\Auth::logout();
         $this->get('/login')
             ->assertOk()
             ->assertSee('fixed inset-0 z-0', false)
+            ->assertSee('Tampilkan password', false)
+            ->assertDontSee('Akun Demo Pack')
+            ->assertDontSee('fillDemoAccount')
             ->assertDontSee('h-72 object-cover object-bottom');
     }
 }

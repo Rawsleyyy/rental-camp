@@ -285,22 +285,30 @@
                         </div>
                     @endif
 
-                    <form method="POST" action="{{ route('staff.bookings.cancel-unpaid', $booking) }}" class="pt-4 border-t border-canvas-border/70 space-y-3" onsubmit="return confirm('Batalkan transaksi yang belum dibayar ini?');">
-                        @csrf
-                        <label for="cancel_unpaid_reason" class="block text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                            Batalkan Transaksi Belum Bayar
-                        </label>
-                        <input
-                            type="text"
-                            id="cancel_unpaid_reason"
-                            name="reason"
-                            placeholder="Alasan pembatalan (opsional, misal: melewati batas pembayaran)..."
-                            class="w-full rounded-xl border-canvas-border bg-canvas-warm/60 text-xs text-ink focus:bg-white focus:border-red-600 focus:ring-red-600"
-                        >
-                        <button type="submit" class="w-full py-2.5 rounded-full border border-red-300 text-red-700 text-xs font-semibold hover:bg-red-50 transition">
-                            Batalkan Transaksi (Belum Bayar)
-                        </button>
-                    </form>
+                    @if ($booking->isPaymentExpired())
+                        <form method="POST" action="{{ route('staff.bookings.cancel-unpaid', $booking) }}" class="pt-4 border-t border-canvas-border/70 space-y-3" onsubmit="return confirm('Batalkan transaksi yang telah melewati batas pembayaran ini?');">
+                            @csrf
+                            <label for="cancel_unpaid_reason" class="block text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                                Batalkan Transaksi (Melewati Batas Pembayaran)
+                            </label>
+                            <input
+                                type="text"
+                                id="cancel_unpaid_reason"
+                                name="reason"
+                                placeholder="Alasan pembatalan (opsional)..."
+                                class="w-full rounded-xl border-canvas-border bg-canvas-warm/60 text-xs text-ink focus:bg-white focus:border-red-600 focus:ring-red-600"
+                            >
+                            <button type="submit" class="w-full py-2.5 rounded-full border border-red-300 text-red-700 text-xs font-semibold hover:bg-red-50 transition">
+                                Batalkan Transaksi Kedaluwarsa
+                            </button>
+                        </form>
+                    @else
+                        <div class="pt-4 border-t border-canvas-border/70">
+                            <div class="rounded-2xl bg-canvas-warm border border-canvas-border p-3.5 text-xs text-ink-muted leading-relaxed">
+                                Staff tidak dapat membatalkan transaksi secara manual selama batas waktu pembayaran penyewa masih aktif. Sistem akan membatalkan otomatis jika penyewa melewati tenggat waktu tanpa mengunggah bukti transfer.
+                            </div>
+                        </div>
+                    @endif
                 </div>
 
             @elseif ($booking->status === 'waiting_verification')

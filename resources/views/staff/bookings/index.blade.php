@@ -133,13 +133,6 @@
                                                 ACC
                                             </button>
                                         </form>
-                                    @elseif ($booking->status === 'approved')
-                                        <form method="POST" action="{{ route('staff.bookings.cancel-unpaid', $booking) }}" onsubmit="return confirm('Batalkan transaksi yang belum dibayar ini?');">
-                                            @csrf
-                                            <button type="submit" class="px-3.5 py-1.5 rounded-full border border-red-200 text-red-600 text-xs font-semibold hover:bg-red-50 transition">
-                                                Batalkan
-                                            </button>
-                                        </form>
                                     @elseif ($booking->status === 'confirmed')
                                         <a href="{{ route('staff.bookings.show', $booking) }}" class="px-3.5 py-1.5 rounded-full bg-skyblock-600 text-white text-xs font-semibold hover:bg-skyblock-700 transition">
                                             Cek &amp; Serahkan

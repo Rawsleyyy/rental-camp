@@ -21,10 +21,9 @@
         <div>
             <x-input-label for="password" :value="__('Password')" />
 
-            <x-text-input id="password" class="block mt-1.5 w-full"
-                            type="password"
-                            name="password"
-                            required autocomplete="current-password" />
+            <x-password-input id="password"
+                              name="password"
+                              required autocomplete="current-password" />
 
             <x-input-error :messages="$errors->get('password')" class="mt-2" />
         </div>
@@ -56,51 +55,4 @@
             </p>
         @endif
     </form>
-
-    <!-- Akun Demo Pack & Pitch -->
-    <div class="mt-6 pt-5 border-t border-canvas-border">
-        <div class="rounded-2xl bg-canvas-warm border border-earth-200/80 p-4">
-            <p class="text-[11px] font-semibold uppercase tracking-widest text-earth-600 mb-3">
-                Akun Demo Pack &amp; Pitch (Klik untuk isi otomatis)
-            </p>
-            <div class="space-y-2 text-xs">
-                <button
-                    type="button"
-                    onclick="fillDemoAccount('admin@demo.test', 'Admin#2026')"
-                    class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-canvas-border hover:border-meadow-500 hover:bg-meadow-50/50 transition text-left"
-                >
-                    <span class="px-2 py-0.5 rounded-full bg-meadow-100 text-meadow-700 font-semibold text-[11px]">Admin</span>
-                    <span class="font-mono text-[11px] text-ink-muted truncate">admin@demo.test / Admin#2026</span>
-                </button>
-                <button
-                    type="button"
-                    onclick="fillDemoAccount('staff@demo.test', 'Staff#2026')"
-                    class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-canvas-border hover:border-meadow-500 hover:bg-meadow-50/50 transition text-left"
-                >
-                    <span class="px-2 py-0.5 rounded-full bg-earth-100 text-earth-700 font-semibold text-[11px]">Staff</span>
-                    <span class="font-mono text-[11px] text-ink-muted truncate">staff@demo.test / Staff#2026</span>
-                </button>
-                <button
-                    type="button"
-                    onclick="fillDemoAccount('user@demo.test', 'User#2026')"
-                    class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-canvas-border hover:border-meadow-500 hover:bg-meadow-50/50 transition text-left"
-                >
-                    <span class="px-2 py-0.5 rounded-full bg-skyblock-100 text-skyblock-700 font-semibold text-[11px]">User</span>
-                    <span class="font-mono text-[11px] text-ink-muted truncate">user@demo.test / User#2026</span>
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        function fillDemoAccount(email, password) {
-            const emailInput = document.getElementById('email');
-            const passwordInput = document.getElementById('password');
-            if (emailInput && passwordInput) {
-                emailInput.value = email;
-                passwordInput.value = password;
-                emailInput.focus();
-            }
-        }
-    </script>
 </x-guest-layout>
